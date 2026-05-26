@@ -5,11 +5,11 @@ export class ChangeService {
   private repo = new ChangeRepository();
 
   listChanges(): ChangeRequest[] {
-    return this.repo.findAll();
+    return this.repo.listAll();
   }
 
   getChange(id: number): ChangeRequest | undefined {
-    return this.repo.findById(id);
+    return this.repo.getById(id);
   }
 
   createChange(data: Omit<ChangeRequest, 'id' | 'createdAt' | 'updatedAt' | 'status' | 'riskLevel'>): ChangeRequest {
@@ -21,7 +21,7 @@ export class ChangeService {
   }
 
   deleteChange(id: number): boolean {
-    return this.repo.delete(id);
+    return this.repo.remove(id);
   }
 
   getChangesByTarget(targetType: string, targetId: number): ChangeRequest[] {

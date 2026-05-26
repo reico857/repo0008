@@ -5,11 +5,11 @@ export class DatasetService {
   private repo = new DatasetRepository();
 
   listFields(): DatasetField[] {
-    return this.repo.findAll();
+    return this.repo.listAll();
   }
 
   getField(id: number): DatasetField | undefined {
-    return this.repo.findById(id);
+    return this.repo.getById(id);
   }
 
   createField(data: Omit<DatasetField, 'id' | 'createdAt' | 'updatedAt'>): DatasetField {
@@ -21,7 +21,7 @@ export class DatasetService {
   }
 
   deleteField(id: number): boolean {
-    return this.repo.delete(id);
+    return this.repo.remove(id);
   }
 
   getFieldsByDataset(datasetName: string): DatasetField[] {

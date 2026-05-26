@@ -5,11 +5,11 @@ export class ReportService {
   private repo = new ReportRepository();
 
   listReports(): DashboardReport[] {
-    return this.repo.findAll();
+    return this.repo.listAll();
   }
 
   getReport(id: number): DashboardReport | undefined {
-    return this.repo.findById(id);
+    return this.repo.getById(id);
   }
 
   createReport(data: Omit<DashboardReport, 'id' | 'createdAt' | 'updatedAt'>): DashboardReport {
@@ -21,7 +21,7 @@ export class ReportService {
   }
 
   deleteReport(id: number): boolean {
-    return this.repo.delete(id);
+    return this.repo.remove(id);
   }
 
   getReportsByOwner(owner: string): DashboardReport[] {

@@ -1,16 +1,15 @@
 import { MetricRepository } from '../repositories/metric.repository';
 import { MetricDefinition, MetricVersion } from '../types';
-import { logError } from '../utils/logger';
 
 export class MetricService {
   private repo = new MetricRepository();
 
   listMetrics(): MetricDefinition[] {
-    return this.repo.findAll();
+    return this.repo.listAll();
   }
 
   getMetric(id: number): MetricDefinition | undefined {
-    return this.repo.findById(id);
+    return this.repo.getById(id);
   }
 
   createMetric(data: Omit<MetricDefinition, 'id' | 'createdAt' | 'updatedAt'>): MetricDefinition {
@@ -22,7 +21,7 @@ export class MetricService {
   }
 
   deleteMetric(id: number): boolean {
-    return this.repo.delete(id);
+    return this.repo.remove(id);
   }
 
   getVersions(metricId: number): MetricVersion[] {
@@ -30,7 +29,7 @@ export class MetricService {
   }
 
   createVersion(metricId: number, version: string, formula: string, changeLog: string): MetricVersion {
-    const metric = this.repo.findById(metricId);
+    const metric = this.repo.getById(metricId);
     if (!metric) {
       throw new Error(`Metric ${metricId} not found`);
     }

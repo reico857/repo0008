@@ -10,6 +10,12 @@ import { calculateRiskScore } from '../utils/risk';
 import { buildLineagePath } from '../utils/lineage';
 import { logInfo } from '../utils/logger';
 
+interface EntityInfo {
+  name: string;
+  owner: string;
+  priority: string;
+}
+
 export class ImpactService {
   private impactRepo = new ImpactRepository();
   private changeRepo = new ChangeRepository();
@@ -18,6 +24,27 @@ export class ImpactService {
   private datasetRepo = new DatasetRepository();
   private reportRepo = new ReportRepository();
   private confirmationRepo = new ConfirmationRepository();
+
+  private resolveEntity(type: string, id: number): EntityInfo | null {
+    if (type === 'metric') {
+      const m = this.metricRepo.getById(id);
+      return m ? { name: m.name, owner: m.owner, priority: m.priority } : null;
+    }
+    if (type === 'dataset') {
+      const d = this.datasetRepo.getById(id);
+      return d ? { name: `${d.datasetName}.${d.fieldName}`, owner: d.owner, priority: 'internal' } : null;
+    }
+    if (type === 'report') {
+      const r = this.reportRepo.getById(id);
+      return r ? { name: r.name, owner: r.owner, priority: r.priority } : null;
+    }
+    return null;
+  }
+
+  private getReportPriority(reportId: number): string | null {
+    const r = this.reportRepo.getById(reportId);
+    return r ? r.priority : null;
+  }
 
   async scanImpact(changeRequestId: number, maxDepth: number = 5): Promise<{
     changeRequestId: number;
@@ -29,7 +56,7 @@ export class ImpactService {
     maxDepthReached: number;
     results: ImpactResult[];
   }> {
-    const change = this.changeRepo.findById(changeRequestId);
+    const change = this.changeRepo.getById(changeRequestId);
     if (!change) {
       throw new Error(`Change request ${changeRequestId} not found`);
     }
@@ -38,7 +65,7 @@ export class ImpactService {
     this.impactRepo.deleteByChangeRequestId(changeRequestId);
     this.confirmationRepo.deleteByChangeRequestId(changeRequestId);
 
-    const allEdges = this.lineageRepo.findAll();
+    const allEdges = this.lineageRepo.listAll();
     const graph = buildLineagePath(allEdges, change.targetId, change.targetType);
 
     const results: ImpactResult[] = [];
@@ -50,40 +77,26 @@ export class ImpactService {
 
       const [affectedType, idStr] = key.split(':');
       const affectedId = Number(idStr);
-      let affectedName = '';
-      let owner = '';
-      let priority = 'internal';
+      const entity = this.resolveEntity(affectedType, affectedId);
+      if (!entity) continue;
 
-      if (affectedType === 'metric') {
-        const m = this.metricRepo.findById(affectedId);
-        if (m) { affectedName = m.name; owner = m.owner; priority = m.priority; }
-      } else if (affectedType === 'dataset') {
-        const d = this.datasetRepo.findById(affectedId);
-        if (d) { affectedName = `${d.datasetName}.${d.fieldName}`; owner = d.owner; priority = 'internal'; }
-      } else if (affectedType === 'report') {
-        const r = this.reportRepo.findById(affectedId);
-        if (r) { affectedName = r.name; owner = r.owner; priority = r.priority; }
-      }
-
-      if (!affectedName) continue;
-
-      const riskScore = this.calculateItemRiskScore(change.changeType, value.depth, priority);
+      const riskScore = this.calculateItemRiskScore(change.changeType, value.depth, entity.priority);
 
       const impact = this.impactRepo.create({
         changeRequestId,
         affectedType: affectedType as 'metric' | 'dataset' | 'report',
         affectedId,
-        affectedName,
+        affectedName: entity.name,
         impactDepth: value.depth,
         impactPath: value.path,
         riskScore,
       });
       results.push(impact);
 
-      if (owner) {
+      if (entity.owner) {
         const existing = confirmations.find(c => c.ownerType === affectedType && c.ownerId === affectedId);
         if (!existing) {
-          confirmations.push({ ownerType: affectedType, ownerId: affectedId, ownerName: owner });
+          confirmations.push({ ownerType: affectedType, ownerId: affectedId, ownerName: entity.owner });
         }
       }
     }
@@ -100,24 +113,14 @@ export class ImpactService {
     }
 
     const stats = this.impactRepo.getAggregatedStats(changeRequestId);
-    const allConfirmed = confirmations.length === 0 || false;
 
     const risk = calculateRiskScore(
       change.changeType,
       stats.maxDepth,
-      results.filter(r => {
-        const rep = r.affectedType === 'report' ? this.reportRepo.findById(r.affectedId) : null;
-        return rep?.priority === 'core';
-      }).length,
-      results.filter(r => {
-        const rep = r.affectedType === 'report' ? this.reportRepo.findById(r.affectedId) : null;
-        return rep?.priority === 'internal';
-      }).length,
-      results.filter(r => {
-        const rep = r.affectedType === 'report' ? this.reportRepo.findById(r.affectedId) : null;
-        return rep?.priority === 'test';
-      }).length,
-      allConfirmed
+      results.filter(r => r.affectedType === 'report' && this.getReportPriority(r.affectedId) === 'core').length,
+      results.filter(r => r.affectedType === 'report' && this.getReportPriority(r.affectedId) === 'internal').length,
+      results.filter(r => r.affectedType === 'report' && this.getReportPriority(r.affectedId) === 'test').length,
+      false
     );
 
     this.changeRepo.update(changeRequestId, { status: 'reviewing', riskLevel: risk.level });
@@ -164,7 +167,7 @@ export class ImpactService {
     confirmedCount: number;
     totalConfirmations: number;
   } {
-    const change = this.changeRepo.findById(changeRequestId);
+    const change = this.changeRepo.getById(changeRequestId);
     if (!change) {
       throw new Error(`Change request ${changeRequestId} not found`);
     }
@@ -179,20 +182,17 @@ export class ImpactService {
 
     const coreCount = results.filter(r => {
       if (r.affectedType !== 'report') return false;
-      const rep = this.reportRepo.findById(r.affectedId);
-      return rep?.priority === 'core';
+      return this.getReportPriority(r.affectedId) === 'core';
     }).length;
 
     const internalCount = results.filter(r => {
       if (r.affectedType !== 'report') return false;
-      const rep = this.reportRepo.findById(r.affectedId);
-      return rep?.priority === 'internal';
+      return this.getReportPriority(r.affectedId) === 'internal';
     }).length;
 
     const testCount = results.filter(r => {
       if (r.affectedType !== 'report') return false;
-      const rep = this.reportRepo.findById(r.affectedId);
-      return rep?.priority === 'test';
+      return this.getReportPriority(r.affectedId) === 'test';
     }).length;
 
     const risk = calculateRiskScore(change.changeType, stats.maxDepth, coreCount, internalCount, testCount, allConfirmed);

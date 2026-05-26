@@ -8,11 +8,11 @@ export class ConfirmationService {
   private changeRepo = new ChangeRepository();
 
   listConfirmations(): OwnerConfirmation[] {
-    return this.repo.findAll();
+    return this.repo.listAll();
   }
 
   getConfirmation(id: number): OwnerConfirmation | undefined {
-    return this.repo.findById(id);
+    return this.repo.getById(id);
   }
 
   createConfirmation(data: Omit<OwnerConfirmation, 'id' | 'createdAt' | 'confirmedAt'>): OwnerConfirmation {
@@ -20,7 +20,7 @@ export class ConfirmationService {
   }
 
   updateConfirmation(id: number, data: Partial<Pick<OwnerConfirmation, 'confirmed' | 'comment'>>): OwnerConfirmation | undefined {
-    const confirmation = this.repo.findById(id);
+    const confirmation = this.repo.getById(id);
     if (!confirmation) return undefined;
 
     const updated = this.repo.update(id, data);
@@ -33,7 +33,7 @@ export class ConfirmationService {
   }
 
   deleteConfirmation(id: number): boolean {
-    return this.repo.delete(id);
+    return this.repo.remove(id);
   }
 
   getConfirmationsByChangeRequest(changeRequestId: number): OwnerConfirmation[] {
@@ -45,7 +45,7 @@ export class ConfirmationService {
     const allConfirmed = confirmations.length > 0 && confirmations.every(c => c.confirmed);
 
     if (allConfirmed) {
-      const change = this.changeRepo.findById(changeRequestId);
+      const change = this.changeRepo.getById(changeRequestId);
       if (change && change.status === 'reviewing') {
         this.changeRepo.update(changeRequestId, { status: 'confirmed' });
         logInfo('All owners confirmed', { changeRequestId });

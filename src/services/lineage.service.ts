@@ -6,11 +6,11 @@ export class LineageService {
   private repo = new LineageRepository();
 
   listEdges(): LineageEdge[] {
-    return this.repo.findAll();
+    return this.repo.listAll();
   }
 
   getEdge(id: number): LineageEdge | undefined {
-    return this.repo.findById(id);
+    return this.repo.getById(id);
   }
 
   createEdge(data: Omit<LineageEdge, 'id' | 'createdAt'>): LineageEdge {
@@ -18,7 +18,7 @@ export class LineageService {
   }
 
   deleteEdge(id: number): boolean {
-    return this.repo.delete(id);
+    return this.repo.remove(id);
   }
 
   getDownstream(type: string, id: number): LineageEdge[] {
@@ -34,7 +34,7 @@ export class LineageService {
   }
 
   getImpactGraph(startType: string, startId: number): Map<string, { depth: number; path: string }> {
-    const allEdges = this.repo.findAll();
+    const allEdges = this.repo.listAll();
     return buildLineagePath(allEdges, startId, startType);
   }
 }

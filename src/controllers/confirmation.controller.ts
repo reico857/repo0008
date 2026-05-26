@@ -1,58 +1,46 @@
 import { FastifyReply, FastifyRequest } from 'fastify';
 import { ConfirmationService } from '../services/confirmation.service';
 import { CreateConfirmationRequestSchema, UpdateConfirmationRequestSchema } from '../schemas/confirmation.schema';
+import { ok, created, noContent, notFound, parseBody } from './response';
 
 export class ConfirmationController {
   private service = new ConfirmationService();
 
-  async listConfirmations(request: FastifyRequest, reply: FastifyReply) {
-    const confirmations = this.service.listConfirmations();
-    return reply.send({ data: confirmations });
+  async listConfirmations(_request: FastifyRequest, reply: FastifyReply) {
+    return ok(reply, this.service.listConfirmations());
   }
 
   async getConfirmation(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
     const id = Number(request.params.id);
     const confirmation = this.service.getConfirmation(id);
-    if (!confirmation) {
-      return reply.status(404).send({ error: 'Confirmation not found' });
-    }
-    return reply.send({ data: confirmation });
+    if (!confirmation) return notFound(reply, 'Confirmation not found');
+    return ok(reply, confirmation);
   }
 
   async createConfirmation(request: FastifyRequest<{ Body: unknown }>, reply: FastifyReply) {
-    const parsed = CreateConfirmationRequestSchema.safeParse(request.body);
-    if (!parsed.success) {
-      return reply.status(400).send({ error: 'Invalid request body', details: parsed.error.format() });
-    }
+    const parsed = parseBody(reply, CreateConfirmationRequestSchema, request.body);
+    if (!parsed.success) return;
     const confirmation = this.service.createConfirmation({ ...parsed.data, confirmed: false, comment: null });
-    return reply.status(201).send({ data: confirmation });
+    return created(reply, confirmation);
   }
 
   async updateConfirmation(request: FastifyRequest<{ Params: { id: string }; Body: unknown }>, reply: FastifyReply) {
     const id = Number(request.params.id);
-    const parsed = UpdateConfirmationRequestSchema.safeParse(request.body);
-    if (!parsed.success) {
-      return reply.status(400).send({ error: 'Invalid request body', details: parsed.error.format() });
-    }
+    const parsed = parseBody(reply, UpdateConfirmationRequestSchema, request.body);
+    if (!parsed.success) return;
     const confirmation = this.service.updateConfirmation(id, parsed.data);
-    if (!confirmation) {
-      return reply.status(404).send({ error: 'Confirmation not found' });
-    }
-    return reply.send({ data: confirmation });
+    if (!confirmation) return notFound(reply, 'Confirmation not found');
+    return ok(reply, confirmation);
   }
 
   async deleteConfirmation(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
     const id = Number(request.params.id);
-    const success = this.service.deleteConfirmation(id);
-    if (!success) {
-      return reply.status(404).send({ error: 'Confirmation not found' });
-    }
-    return reply.status(204).send();
+    if (!this.service.deleteConfirmation(id)) return notFound(reply, 'Confirmation not found');
+    return noContent(reply);
   }
 
   async getConfirmationsByChangeRequest(request: FastifyRequest<{ Params: { changeId: string } }>, reply: FastifyReply) {
     const changeRequestId = Number(request.params.changeId);
-    const confirmations = this.service.getConfirmationsByChangeRequest(changeRequestId);
-    return reply.send({ data: confirmations });
+    return ok(reply, this.service.getConfirmationsByChangeRequest(changeRequestId));
   }
 }

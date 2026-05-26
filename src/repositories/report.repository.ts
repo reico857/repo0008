@@ -1,50 +1,60 @@
-import { getDb } from '../db/connection';
+import { BaseRepository } from '../db/base-repository';
+import { prepare, runAll, buildColumnSetters } from '../db/repo-helpers';
+import { mapDashboardReport } from '../db/row-mapper';
 import { DashboardReport } from '../types';
+import { DashboardReportRow } from '../types/db-rows';
 
-export class ReportRepository {
-  private db = getDb();
+const COLUMN_MAP = {
+  name: 'name',
+  businessDomain: 'business_domain',
+  owner: 'owner',
+  priority: 'priority',
+  status: 'status',
+} as const;
 
-  findAll(): DashboardReport[] {
-    return this.db.prepare('SELECT * FROM dashboard_report ORDER BY id DESC').all() as DashboardReport[];
+export class ReportRepository extends BaseRepository<DashboardReportRow, DashboardReport> {
+  protected tableName = 'dashboard_report';
+  protected mapRow = mapDashboardReport;
+
+  listAll(): DashboardReport[] {
+    return this.findAll();
   }
 
-  findById(id: number): DashboardReport | undefined {
-    return this.db.prepare('SELECT * FROM dashboard_report WHERE id = ?').get(id) as DashboardReport | undefined;
-  }
-
-  findByOwner(owner: string): DashboardReport[] {
-    return this.db.prepare('SELECT * FROM dashboard_report WHERE owner = ?').all(owner) as DashboardReport[];
-  }
-
-  findByDomain(domain: string): DashboardReport[] {
-    return this.db.prepare('SELECT * FROM dashboard_report WHERE business_domain = ?').all(domain) as DashboardReport[];
-  }
-
-  create(data: Omit<DashboardReport, 'id' | 'createdAt' | 'updatedAt'>): DashboardReport {
-    const stmt = this.db.prepare(
-      'INSERT INTO dashboard_report (name, business_domain, owner, priority, status) VALUES (?, ?, ?, ?, ?)'
-    );
-    const result = stmt.run(data.name, data.businessDomain, data.owner, data.priority, data.status);
-    return this.findById(Number(result.lastInsertRowid))!;
-  }
-
-  update(id: number, data: Partial<Omit<DashboardReport, 'id' | 'createdAt' | 'updatedAt'>>): DashboardReport | undefined {
-    const sets: string[] = [];
-    const values: unknown[] = [];
-    if (data.name !== undefined) { sets.push('name = ?'); values.push(data.name); }
-    if (data.businessDomain !== undefined) { sets.push('business_domain = ?'); values.push(data.businessDomain); }
-    if (data.owner !== undefined) { sets.push('owner = ?'); values.push(data.owner); }
-    if (data.priority !== undefined) { sets.push('priority = ?'); values.push(data.priority); }
-    if (data.status !== undefined) { sets.push('status = ?'); values.push(data.status); }
-    if (sets.length === 0) return this.findById(id);
-    sets.push("updated_at = datetime('now')");
-    values.push(id);
-    this.db.prepare(`UPDATE dashboard_report SET ${sets.join(', ')} WHERE id = ?`).run(...values);
+  getById(id: number): DashboardReport | undefined {
     return this.findById(id);
   }
 
-  delete(id: number): boolean {
-    const result = this.db.prepare('DELETE FROM dashboard_report WHERE id = ?').run(id);
-    return result.changes > 0;
+  findByOwner(owner: string): DashboardReport[] {
+    const rows = runAll<DashboardReportRow>(
+      prepare('SELECT * FROM dashboard_report WHERE owner = ?'),
+      owner
+    );
+    return rows.map(mapDashboardReport);
+  }
+
+  findByDomain(domain: string): DashboardReport[] {
+    const rows = runAll<DashboardReportRow>(
+      prepare('SELECT * FROM dashboard_report WHERE business_domain = ?'),
+      domain
+    );
+    return rows.map(mapDashboardReport);
+  }
+
+  create(data: Omit<DashboardReport, 'id' | 'createdAt' | 'updatedAt'>): DashboardReport {
+    const result = prepare(
+      'INSERT INTO dashboard_report (name, business_domain, owner, priority, status) VALUES (?, ?, ?, ?, ?)'
+    ).run(data.name, data.businessDomain, data.owner, data.priority, data.status);
+    return this.getById(Number(result.lastInsertRowid))!;
+  }
+
+  update(id: number, data: Partial<Omit<DashboardReport, 'id' | 'createdAt' | 'updatedAt'>>): DashboardReport | undefined {
+    const { sql, values } = buildColumnSetters(COLUMN_MAP as Record<string, string>, data as Record<string, unknown>);
+    if (!sql) return this.getById(id);
+    prepare(`UPDATE dashboard_report SET ${sql}, updated_at = datetime('now') WHERE id = ?`).run(...values, id);
+    return this.getById(id);
+  }
+
+  remove(id: number): boolean {
+    return this.deleteById(id);
   }
 }
