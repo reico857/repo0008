@@ -1,0 +1,81 @@
+### Health Check
+GET http://localhost:3000/health
+
+### List Metrics
+GET http://localhost:3000/metrics
+
+### Get Metric
+GET http://localhost:3000/metrics/1
+
+### Create Metric
+POST http://localhost:3000/metrics
+Content-Type: application/json
+
+{
+  "name": "新指标",
+  "businessDomain": "测试",
+  "description": "测试指标",
+  "formula": "SUM(x)",
+  "owner": "tester",
+  "priority": "test"
+}
+
+### List Reports
+GET http://localhost:3000/reports
+
+### List Dataset Fields
+GET http://localhost:3000/datasets
+
+### List Lineage Edges
+GET http://localhost:3000/lineage
+
+### Get Downstream
+GET http://localhost:3000/lineage/downstream/dataset/3
+
+### Get Impact Graph
+GET http://localhost:3000/lineage/graph/dataset/3
+
+### List Change Requests
+GET http://localhost:3000/changes
+
+### Create Change Request
+POST http://localhost:3000/changes
+Content-Type: application/json
+
+{
+  "changeType": "field_rename",
+  "targetType": "dataset",
+  "targetId": 3,
+  "description": "重命名订单金额字段",
+  "requester": "tester"
+}
+
+### Scan Impact
+POST http://localhost:3000/impact/scan
+Content-Type: application/json
+
+{
+  "changeRequestId": 1,
+  "maxDepth": 5
+}
+
+### Get Impact Results
+GET http://localhost:3000/impact/1/results
+
+### Get Risk Score
+GET http://localhost:3000/impact/1/risk-score
+
+### List Confirmations
+GET http://localhost:3000/confirmations
+
+### Get Confirmations by Change Request
+GET http://localhost:3000/confirmations/change-request/1
+
+### Update Confirmation
+PATCH http://localhost:3000/confirmations/1
+Content-Type: application/json
+
+{
+  "confirmed": true,
+  "comment": "已确认无影响"
+}

@@ -1,0 +1,37 @@
+{
+  "name": "report-lineage-impact-api",
+  "version": "1.0.0",
+  "description": "报表血缘影响评估 API - 数据平台在指标口径或数据集字段变更时，自动计算受影响报表、业务域、负责人和发布风险",
+  "main": "dist/main.js",
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "build": "tsc",
+    "start": "node dist/main.js",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "db:init": "tsx scripts/init-db.ts",
+    "db:seed": "tsx scripts/seed.ts",
+    "db:reset": "tsx scripts/reset-db.ts",
+    "lint": "tsc --noEmit"
+  },
+  "keywords": ["lineage", "impact-analysis", "data-governance", "fastify", "sqlite"],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "fastify": "^4.28.1",
+    "@fastify/swagger": "^8.14.0",
+    "@fastify/swagger-ui": "^3.0.0",
+    "better-sqlite3": "^11.0.0",
+    "zod": "^3.23.8",
+    "fastify-type-provider-zod": "^1.2.0"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.10",
+    "@types/node": "^20.14.0",
+    "tsx": "^4.15.0",
+    "typescript": "^5.4.5",
+    "vitest": "^1.6.0",
+    "supertest": "^7.0.0",
+    "@types/supertest": "^6.0.2"
+  }
+}
