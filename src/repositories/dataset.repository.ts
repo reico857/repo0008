@@ -1,23 +1,25 @@
 import { getDb } from '../db/connection';
 import { DatasetField } from '../types';
+import { convertSnakeToCamelObject } from '../utils/convert';
 
 export class DatasetRepository {
   private db = getDb();
 
   findAll(): DatasetField[] {
-    return this.db.prepare('SELECT * FROM dataset_field ORDER BY id DESC').all() as DatasetField[];
+    return this.db.prepare('SELECT * FROM dataset_field ORDER BY id DESC').all().map(convertSnakeToCamelObject) as DatasetField[];
   }
 
   findById(id: number): DatasetField | undefined {
-    return this.db.prepare('SELECT * FROM dataset_field WHERE id = ?').get(id) as DatasetField | undefined;
+    const result = this.db.prepare('SELECT * FROM dataset_field WHERE id = ?').get(id);
+    return result ? (convertSnakeToCamelObject(result) as DatasetField) : undefined;
   }
 
   findByDatasetName(datasetName: string): DatasetField[] {
-    return this.db.prepare('SELECT * FROM dataset_field WHERE dataset_name = ?').all(datasetName) as DatasetField[];
+    return this.db.prepare('SELECT * FROM dataset_field WHERE dataset_name = ?').all(datasetName).map(convertSnakeToCamelObject) as DatasetField[];
   }
 
   findByOwner(owner: string): DatasetField[] {
-    return this.db.prepare('SELECT * FROM dataset_field WHERE owner = ?').all(owner) as DatasetField[];
+    return this.db.prepare('SELECT * FROM dataset_field WHERE owner = ?').all(owner).map(convertSnakeToCamelObject) as DatasetField[];
   }
 
   create(data: Omit<DatasetField, 'id' | 'createdAt' | 'updatedAt'>): DatasetField {

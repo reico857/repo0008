@@ -100,7 +100,7 @@ export class ImpactService {
     }
 
     const stats = this.impactRepo.getAggregatedStats(changeRequestId);
-    const allConfirmed = confirmations.length === 0 || false;
+    const allConfirmed = confirmations.length === 0;
 
     const risk = calculateRiskScore(
       change.changeType,

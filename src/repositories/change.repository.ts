@@ -1,23 +1,25 @@
 import { getDb } from '../db/connection';
 import { ChangeRequest } from '../types';
+import { convertSnakeToCamelObject } from '../utils/convert';
 
 export class ChangeRepository {
   private db = getDb();
 
   findAll(): ChangeRequest[] {
-    return this.db.prepare('SELECT * FROM change_request ORDER BY id DESC').all() as ChangeRequest[];
+    return this.db.prepare('SELECT * FROM change_request ORDER BY id DESC').all().map(convertSnakeToCamelObject) as ChangeRequest[];
   }
 
   findById(id: number): ChangeRequest | undefined {
-    return this.db.prepare('SELECT * FROM change_request WHERE id = ?').get(id) as ChangeRequest | undefined;
+    const result = this.db.prepare('SELECT * FROM change_request WHERE id = ?').get(id);
+    return result ? (convertSnakeToCamelObject(result) as ChangeRequest) : undefined;
   }
 
   findByTarget(targetType: string, targetId: number): ChangeRequest[] {
-    return this.db.prepare('SELECT * FROM change_request WHERE target_type = ? AND target_id = ?').all(targetType, targetId) as ChangeRequest[];
+    return this.db.prepare('SELECT * FROM change_request WHERE target_type = ? AND target_id = ?').all(targetType, targetId).map(convertSnakeToCamelObject) as ChangeRequest[];
   }
 
   findByRequester(requester: string): ChangeRequest[] {
-    return this.db.prepare('SELECT * FROM change_request WHERE requester = ?').all(requester) as ChangeRequest[];
+    return this.db.prepare('SELECT * FROM change_request WHERE requester = ?').all(requester).map(convertSnakeToCamelObject) as ChangeRequest[];
   }
 
   create(data: Omit<ChangeRequest, 'id' | 'createdAt' | 'updatedAt' | 'status' | 'riskLevel'>): ChangeRequest {

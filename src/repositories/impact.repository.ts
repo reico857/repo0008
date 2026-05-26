@@ -1,19 +1,21 @@
 import { getDb } from '../db/connection';
 import { ImpactResult } from '../types';
+import { convertSnakeToCamelObject } from '../utils/convert';
 
 export class ImpactRepository {
   private db = getDb();
 
   findAll(): ImpactResult[] {
-    return this.db.prepare('SELECT * FROM impact_result ORDER BY id DESC').all() as ImpactResult[];
+    return this.db.prepare('SELECT * FROM impact_result ORDER BY id DESC').all().map(convertSnakeToCamelObject) as ImpactResult[];
   }
 
   findById(id: number): ImpactResult | undefined {
-    return this.db.prepare('SELECT * FROM impact_result WHERE id = ?').get(id) as ImpactResult | undefined;
+    const result = this.db.prepare('SELECT * FROM impact_result WHERE id = ?').get(id);
+    return result ? (convertSnakeToCamelObject(result) as ImpactResult) : undefined;
   }
 
   findByChangeRequestId(changeRequestId: number): ImpactResult[] {
-    return this.db.prepare('SELECT * FROM impact_result WHERE change_request_id = ? ORDER BY impact_depth DESC, risk_score DESC').all(changeRequestId) as ImpactResult[];
+    return this.db.prepare('SELECT * FROM impact_result WHERE change_request_id = ? ORDER BY impact_depth DESC, risk_score DESC').all(changeRequestId).map(convertSnakeToCamelObject) as ImpactResult[];
   }
 
   create(data: Omit<ImpactResult, 'id' | 'createdAt'>): ImpactResult {

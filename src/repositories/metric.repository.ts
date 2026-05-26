@@ -1,23 +1,25 @@
 import { getDb } from '../db/connection';
 import { MetricDefinition, MetricVersion } from '../types';
+import { convertSnakeToCamelObject } from '../utils/convert';
 
 export class MetricRepository {
   private db = getDb();
 
   findAll(): MetricDefinition[] {
-    return this.db.prepare('SELECT * FROM metric_definition ORDER BY id DESC').all() as MetricDefinition[];
+    return this.db.prepare('SELECT * FROM metric_definition ORDER BY id DESC').all().map(convertSnakeToCamelObject) as MetricDefinition[];
   }
 
   findById(id: number): MetricDefinition | undefined {
-    return this.db.prepare('SELECT * FROM metric_definition WHERE id = ?').get(id) as MetricDefinition | undefined;
+    const result = this.db.prepare('SELECT * FROM metric_definition WHERE id = ?').get(id);
+    return result ? (convertSnakeToCamelObject(result) as MetricDefinition) : undefined;
   }
 
   findByOwner(owner: string): MetricDefinition[] {
-    return this.db.prepare('SELECT * FROM metric_definition WHERE owner = ?').all(owner) as MetricDefinition[];
+    return this.db.prepare('SELECT * FROM metric_definition WHERE owner = ?').all(owner).map(convertSnakeToCamelObject) as MetricDefinition[];
   }
 
   findByDomain(domain: string): MetricDefinition[] {
-    return this.db.prepare('SELECT * FROM metric_definition WHERE business_domain = ?').all(domain) as MetricDefinition[];
+    return this.db.prepare('SELECT * FROM metric_definition WHERE business_domain = ?').all(domain).map(convertSnakeToCamelObject) as MetricDefinition[];
   }
 
   create(data: Omit<MetricDefinition, 'id' | 'createdAt' | 'updatedAt'>): MetricDefinition {
@@ -58,6 +60,6 @@ export class MetricRepository {
   }
 
   findVersionsByMetricId(metricId: number): MetricVersion[] {
-    return this.db.prepare('SELECT * FROM metric_version WHERE metric_id = ? ORDER BY id DESC').all(metricId) as MetricVersion[];
+    return this.db.prepare('SELECT * FROM metric_version WHERE metric_id = ? ORDER BY id DESC').all(metricId).map(convertSnakeToCamelObject) as MetricVersion[];
   }
 }

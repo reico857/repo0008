@@ -1,29 +1,31 @@
 import { getDb } from '../db/connection';
 import { LineageEdge } from '../types';
+import { convertSnakeToCamelObject } from '../utils/convert';
 
 export class LineageRepository {
   private db = getDb();
 
   findAll(): LineageEdge[] {
-    return this.db.prepare('SELECT * FROM lineage_edge ORDER BY id DESC').all() as LineageEdge[];
+    return this.db.prepare('SELECT * FROM lineage_edge ORDER BY id DESC').all().map(convertSnakeToCamelObject) as LineageEdge[];
   }
 
   findById(id: number): LineageEdge | undefined {
-    return this.db.prepare('SELECT * FROM lineage_edge WHERE id = ?').get(id) as LineageEdge | undefined;
+    const result = this.db.prepare('SELECT * FROM lineage_edge WHERE id = ?').get(id);
+    return result ? (convertSnakeToCamelObject(result) as LineageEdge) : undefined;
   }
 
   findBySource(sourceType: string, sourceId: number): LineageEdge[] {
-    return this.db.prepare('SELECT * FROM lineage_edge WHERE source_type = ? AND source_id = ?').all(sourceType, sourceId) as LineageEdge[];
+    return this.db.prepare('SELECT * FROM lineage_edge WHERE source_type = ? AND source_id = ?').all(sourceType, sourceId).map(convertSnakeToCamelObject) as LineageEdge[];
   }
 
   findByTarget(targetType: string, targetId: number): LineageEdge[] {
-    return this.db.prepare('SELECT * FROM lineage_edge WHERE target_type = ? AND target_id = ?').all(targetType, targetId) as LineageEdge[];
+    return this.db.prepare('SELECT * FROM lineage_edge WHERE target_type = ? AND target_id = ?').all(targetType, targetId).map(convertSnakeToCamelObject) as LineageEdge[];
   }
 
   findBySourceOrTarget(type: string, id: number): LineageEdge[] {
     return this.db.prepare(
       'SELECT * FROM lineage_edge WHERE (source_type = ? AND source_id = ?) OR (target_type = ? AND target_id = ?)'
-    ).all(type, id, type, id) as LineageEdge[];
+    ).all(type, id, type, id).map(convertSnakeToCamelObject) as LineageEdge[];
   }
 
   create(data: Omit<LineageEdge, 'id' | 'createdAt'>): LineageEdge {
