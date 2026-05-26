@@ -1,26 +1,21 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import Fastify from 'fastify';
-import { registerRoutes } from '../../src/routes';
-import { getDb, resetDb, closeDb } from '../../src/db/connection';
-import { runMigrations } from '../../src/db/migrations';
-import { seedDatabase } from '../../src/seed';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { buildApp } from '../../src/app';
+import { closeDb } from '../../src/db/connection';
+import { setupTestDatabase, teardownTestDatabase } from '../support/test-db';
 
-let app: ReturnType<typeof Fastify>;
+let app: Awaited<ReturnType<typeof buildApp>>;
+let dbPath: string;
 
 describe('API Integration Tests', () => {
   beforeAll(async () => {
-    process.env.DB_PATH = './data/test.sqlite';
-    const db = resetDb();
-    runMigrations(db);
-    seedDatabase(db);
-    app = Fastify({ logger: false });
-    app.get('/health', async () => ({ status: 'ok', timestamp: new Date().toISOString() }));
-    await registerRoutes(app);
+    dbPath = setupTestDatabase('api', { seed: true });
+    app = await buildApp();
   });
 
   afterAll(async () => {
     await app.close();
     closeDb();
+    teardownTestDatabase(dbPath);
   });
 
   it('GET /health returns ok', async () => {

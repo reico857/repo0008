@@ -4,7 +4,9 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'node',
+    setupFiles: ['tests/setup/env.ts'],
     include: ['tests/**/*.test.ts'],
+    fileParallelism: false,
     coverage: {
       reporter: ['text', 'json', 'html'],
     },

@@ -1,13 +1,12 @@
-import { getDb, closeDb } from '../src/db/connection';
-import { runMigrations } from '../src/db/migrations';
-import { seedDatabase } from '../src/seed';
+import { getConfig } from '../src/config';
+import { initializeDatabase } from '../src/db/bootstrap';
+import { closeDb } from '../src/db/connection';
 import { logInfo } from '../src/utils/logger';
 
 function main() {
-  const db = getDb();
-  runMigrations(db);
-  seedDatabase(db);
-  logInfo('Database initialized and seeded');
+  const { dbPath } = getConfig();
+  initializeDatabase({ seed: true });
+  logInfo('Database initialized and seeded', { dbPath });
   closeDb();
 }
 

@@ -1,21 +1,22 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { getDb, resetDb, closeDb } from '../../src/db/connection';
-import { runMigrations } from '../../src/db/migrations';
-import { MetricRepository } from '../../src/repositories/metric.repository';
-import { DatasetRepository } from '../../src/repositories/dataset.repository';
-import { ReportRepository } from '../../src/repositories/report.repository';
-import { LineageRepository } from '../../src/repositories/lineage.repository';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ChangeRepository } from '../../src/repositories/change.repository';
+import { DatasetRepository } from '../../src/repositories/dataset.repository';
+import { LineageRepository } from '../../src/repositories/lineage.repository';
+import { MetricRepository } from '../../src/repositories/metric.repository';
+import { ReportRepository } from '../../src/repositories/report.repository';
+import { closeDb } from '../../src/db/connection';
+import { setupTestDatabase, teardownTestDatabase } from '../support/test-db';
+
+let dbPath: string;
 
 describe('Repository Tests', () => {
   beforeAll(() => {
-    process.env.DB_PATH = './data/test-repo.sqlite';
-    const db = resetDb();
-    runMigrations(db);
+    dbPath = setupTestDatabase('repository');
   });
 
   afterAll(() => {
     closeDb();
+    teardownTestDatabase(dbPath);
   });
 
   it('MetricRepository CRUD', () => {

@@ -5,14 +5,18 @@
   "main": "dist/main.js",
   "scripts": {
     "dev": "tsx watch src/main.ts",
-    "build": "tsc",
+    "build": "tsc -p tsconfig.build.json",
     "start": "node dist/main.js",
-    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run test:unit && npm run test:integration && npm run test:smoke",
+    "test:unit": "vitest run tests/unit --passWithNoTests",
+    "test:integration": "vitest run tests/integration --passWithNoTests",
+    "test:smoke": "vitest run tests/smoke --passWithNoTests",
     "test:watch": "vitest",
+    "check": "npm run typecheck && npm run test",
     "db:init": "tsx scripts/init-db.ts",
     "db:seed": "tsx scripts/seed.ts",
-    "db:reset": "tsx scripts/reset-db.ts",
-    "lint": "tsc --noEmit"
+    "db:reset": "tsx scripts/reset-db.ts"
   },
   "keywords": ["lineage", "impact-analysis", "data-governance", "fastify", "sqlite"],
   "author": "",

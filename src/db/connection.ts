@@ -1,18 +1,36 @@
 import Database from 'better-sqlite3';
-import { config } from '../config';
+import { existsSync, unlinkSync } from 'fs';
+import { dirname } from 'path';
+import { getConfig } from '../config';
 import { ensureDir } from '../utils/fs';
-import { join, dirname } from 'path';
 
 let dbInstance: Database.Database | null = null;
+let activeDbPath: string | null = null;
 
-export function getDb(): Database.Database {
-  if (!dbInstance) {
-    const dbDir = dirname(config.dbPath);
-    ensureDir(dbDir);
-    dbInstance = new Database(config.dbPath);
-    dbInstance.pragma('journal_mode = WAL');
-    dbInstance.pragma('foreign_keys = ON');
+function configureDatabase(db: Database.Database) {
+  db.pragma('journal_mode = WAL');
+  db.pragma('foreign_keys = ON');
+}
+
+function cleanupSidecarFiles(dbPath: string) {
+  const sidecarFiles = [`${dbPath}-wal`, `${dbPath}-shm`, `${dbPath}-journal`];
+
+  for (const filePath of sidecarFiles) {
+    if (existsSync(filePath)) {
+      unlinkSync(filePath);
+    }
   }
+}
+
+export function getDb(dbPath = getConfig().dbPath): Database.Database {
+  if (!dbInstance || activeDbPath !== dbPath) {
+    closeDb();
+    ensureDir(dirname(dbPath));
+    dbInstance = new Database(dbPath);
+    activeDbPath = dbPath;
+    configureDatabase(dbInstance);
+  }
+
   return dbInstance;
 }
 
@@ -21,13 +39,19 @@ export function closeDb(): void {
     dbInstance.close();
     dbInstance = null;
   }
+
+  activeDbPath = null;
 }
 
-export function resetDb(): Database.Database {
+export function deleteDbFile(dbPath = getConfig().dbPath): void {
   closeDb();
-  const fs = require('fs');
-  if (fs.existsSync(config.dbPath)) {
-    fs.unlinkSync(config.dbPath);
+  if (existsSync(dbPath)) {
+    unlinkSync(dbPath);
   }
-  return getDb();
+  cleanupSidecarFiles(dbPath);
+}
+
+export function resetDb(dbPath = getConfig().dbPath): Database.Database {
+  deleteDbFile(dbPath);
+  return getDb(dbPath);
 }
