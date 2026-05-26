@@ -1,6 +1,7 @@
 import { LineageRepository } from '../repositories/lineage.repository';
-import { LineageEdge } from '../types';
+import { EntityType, LineageEdge } from '../types';
 import { buildLineagePath } from '../utils/lineage';
+import { CreateLineageEdgeRequest } from '../schemas/lineage.schema';
 
 export class LineageService {
   private repo = new LineageRepository();
@@ -13,7 +14,7 @@ export class LineageService {
     return this.repo.findById(id);
   }
 
-  createEdge(data: Omit<LineageEdge, 'id' | 'createdAt'>): LineageEdge {
+  createEdge(data: CreateLineageEdgeRequest): LineageEdge {
     return this.repo.create(data);
   }
 
@@ -21,19 +22,19 @@ export class LineageService {
     return this.repo.delete(id);
   }
 
-  getDownstream(type: string, id: number): LineageEdge[] {
+  getDownstream(type: EntityType, id: number): LineageEdge[] {
     return this.repo.findBySource(type, id);
   }
 
-  getUpstream(type: string, id: number): LineageEdge[] {
+  getUpstream(type: EntityType, id: number): LineageEdge[] {
     return this.repo.findByTarget(type, id);
   }
 
-  getRelatedEdges(type: string, id: number): LineageEdge[] {
+  getRelatedEdges(type: EntityType, id: number): LineageEdge[] {
     return this.repo.findBySourceOrTarget(type, id);
   }
 
-  getImpactGraph(startType: string, startId: number): Map<string, { depth: number; path: string }> {
+  getImpactGraph(startType: EntityType, startId: number): Map<string, { depth: number; path: string }> {
     const allEdges = this.repo.findAll();
     return buildLineagePath(allEdges, startId, startType);
   }

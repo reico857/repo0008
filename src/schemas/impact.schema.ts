@@ -18,8 +18,9 @@ export const ImpactScanResponseSchema = z.object({
   metricsAffected: z.number(),
   datasetsAffected: z.number(),
   reportsAffected: z.number(),
-  maxDepth: z.number(),
+  maxDepthReached: z.number(),
   results: z.array(ImpactResultSchema),
 });
 
 export type ImpactResultInput = z.infer<typeof ImpactResultSchema>;
+export type ImpactScanResponse = z.infer<typeof ImpactScanResponseSchema>;

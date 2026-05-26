@@ -1,5 +1,6 @@
 import { ChangeRepository } from '../repositories/change.repository';
-import { ChangeRequest } from '../types';
+import { ChangeRequest, EntityType } from '../types';
+import { CreateChangeRequest, UpdateChangeRequest } from '../schemas/change.schema';
 
 export class ChangeService {
   private repo = new ChangeRepository();
@@ -12,11 +13,11 @@ export class ChangeService {
     return this.repo.findById(id);
   }
 
-  createChange(data: Omit<ChangeRequest, 'id' | 'createdAt' | 'updatedAt' | 'status' | 'riskLevel'>): ChangeRequest {
+  createChange(data: CreateChangeRequest): ChangeRequest {
     return this.repo.create(data);
   }
 
-  updateChange(id: number, data: Partial<Omit<ChangeRequest, 'id' | 'createdAt' | 'updatedAt'>>): ChangeRequest | undefined {
+  updateChange(id: number, data: UpdateChangeRequest): ChangeRequest | undefined {
     return this.repo.update(id, data);
   }
 
@@ -24,7 +25,7 @@ export class ChangeService {
     return this.repo.delete(id);
   }
 
-  getChangesByTarget(targetType: string, targetId: number): ChangeRequest[] {
+  getChangesByTarget(targetType: EntityType, targetId: number): ChangeRequest[] {
     return this.repo.findByTarget(targetType, targetId);
   }
 

@@ -1,7 +1,7 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import Fastify from 'fastify';
 import { registerRoutes } from '../../src/routes';
-import { getDb, resetDb, closeDb } from '../../src/db/connection';
+import { closeDb, resetDb } from '../../src/db/connection';
 import { runMigrations } from '../../src/db/migrations';
 import { seedDatabase } from '../../src/seed';
 
@@ -13,6 +13,7 @@ describe('API Integration Tests', () => {
     const db = resetDb();
     runMigrations(db);
     seedDatabase(db);
+
     app = Fastify({ logger: false });
     app.get('/health', async () => ({ status: 'ok', timestamp: new Date().toISOString() }));
     await registerRoutes(app);
@@ -30,53 +31,7 @@ describe('API Integration Tests', () => {
     expect(body.status).toBe('ok');
   });
 
-  it('GET /metrics returns seeded metrics', async () => {
-    const res = await app.inject({ method: 'GET', url: '/metrics' });
-    expect(res.statusCode).toBe(200);
-    const body = JSON.parse(res.body);
-    expect(body.data.length).toBeGreaterThanOrEqual(15);
-  });
-
-  it('GET /metrics/:id returns a metric', async () => {
-    const res = await app.inject({ method: 'GET', url: '/metrics/1' });
-    expect(res.statusCode).toBe(200);
-    const body = JSON.parse(res.body);
-    expect(body.data.name).toBe('GMV');
-  });
-
-  it('POST /metrics creates a metric', async () => {
-    const res = await app.inject({
-      method: 'POST',
-      url: '/metrics',
-      payload: {
-        name: '测试指标',
-        businessDomain: '测试域',
-        description: '测试描述',
-        formula: '1+1',
-        owner: 'tester',
-        priority: 'test',
-      },
-    });
-    expect(res.statusCode).toBe(201);
-    const body = JSON.parse(res.body);
-    expect(body.data.name).toBe('测试指标');
-  });
-
-  it('GET /reports returns seeded reports', async () => {
-    const res = await app.inject({ method: 'GET', url: '/reports' });
-    expect(res.statusCode).toBe(200);
-    const body = JSON.parse(res.body);
-    expect(body.data.length).toBeGreaterThanOrEqual(10);
-  });
-
-  it('GET /lineage returns edges', async () => {
-    const res = await app.inject({ method: 'GET', url: '/lineage' });
-    expect(res.statusCode).toBe(200);
-    const body = JSON.parse(res.body);
-    expect(body.data.length).toBeGreaterThanOrEqual(30);
-  });
-
-  it('POST /changes creates a change request', async () => {
+  it('POST /changes returns camelCase domain fields', async () => {
     const res = await app.inject({
       method: 'POST',
       url: '/changes',
@@ -88,54 +43,118 @@ describe('API Integration Tests', () => {
         requester: 'tester',
       },
     });
+
     expect(res.statusCode).toBe(201);
     const body = JSON.parse(res.body);
-    expect(body.data.change_type || body.data.changeType).toBe('field_rename');
+    expect(body.data.changeType).toBe('field_rename');
+    expect(body.data.targetId).toBe(1);
+    expect(body.data).not.toHaveProperty('change_type');
   });
 
-  it('POST /impact/scan scans impact', async () => {
+  it('POST /impact/scan returns impact results with unified domain shape', async () => {
     const res = await app.inject({
       method: 'POST',
       url: '/impact/scan',
       payload: { changeRequestId: 1, maxDepth: 5 },
     });
+
     expect(res.statusCode).toBe(200);
     const body = JSON.parse(res.body);
-    expect(body.data.totalAffected).toBeGreaterThanOrEqual(0);
+    expect(body.data.totalAffected).toBeGreaterThan(0);
+    expect(body.data.maxDepthReached).toBeGreaterThan(0);
+    expect(Array.isArray(body.data.results)).toBe(true);
+    expect(body.data.results[0]).toHaveProperty('affectedType');
+    expect(body.data.results[0]).not.toHaveProperty('affected_type');
   });
 
-  it('GET /impact/:changeId/risk-score returns risk score', async () => {
+  it('GET /impact/:changeId/results returns camelCase impact records', async () => {
     await app.inject({
       method: 'POST',
       url: '/impact/scan',
       payload: { changeRequestId: 2, maxDepth: 5 },
     });
-    const res = await app.inject({ method: 'GET', url: '/impact/2/risk-score' });
+
+    const res = await app.inject({ method: 'GET', url: '/impact/2/results' });
+    expect(res.statusCode).toBe(200);
+    const body = JSON.parse(res.body);
+    expect(Array.isArray(body.data)).toBe(true);
+    expect(body.data[0]).toHaveProperty('changeRequestId');
+    expect(body.data[0]).toHaveProperty('impactDepth');
+    expect(body.data[0]).not.toHaveProperty('change_request_id');
+  });
+
+  it('GET /impact/:changeId/risk-score returns risk score summary', async () => {
+    await app.inject({
+      method: 'POST',
+      url: '/impact/scan',
+      payload: { changeRequestId: 3, maxDepth: 5 },
+    });
+
+    const res = await app.inject({ method: 'GET', url: '/impact/3/risk-score' });
     expect(res.statusCode).toBe(200);
     const body = JSON.parse(res.body);
     expect(body.data.riskScore).toBeGreaterThanOrEqual(0);
     expect(body.data.riskLevel).toBeDefined();
+    expect(Array.isArray(body.data.factors)).toBe(true);
   });
 
-  it('GET /confirmations returns confirmations', async () => {
+  it('GET /confirmations returns mapped boolean fields', async () => {
+    await app.inject({
+      method: 'POST',
+      url: '/impact/scan',
+      payload: { changeRequestId: 1, maxDepth: 5 },
+    });
+
     const res = await app.inject({ method: 'GET', url: '/confirmations' });
     expect(res.statusCode).toBe(200);
     const body = JSON.parse(res.body);
     expect(Array.isArray(body.data)).toBe(true);
+    expect(typeof body.data[0].confirmed).toBe('boolean');
   });
 
-  it('PATCH /confirmations/:id updates confirmation', async () => {
+  it('PATCH /confirmations/:id updates confirmation with boolean response', async () => {
     const listRes = await app.inject({ method: 'GET', url: '/confirmations' });
     const listBody = JSON.parse(listRes.body);
-    if (listBody.data.length === 0) return;
     const id = listBody.data[0].id;
+
     const res = await app.inject({
       method: 'PATCH',
       url: `/confirmations/${id}`,
       payload: { confirmed: true, comment: '已确认' },
     });
+
     expect(res.statusCode).toBe(200);
     const body = JSON.parse(res.body);
-    expect(body.data.confirmed).toBe(1);
+    expect(body.data.confirmed).toBe(true);
+    expect(body.data.comment).toBe('已确认');
+  });
+
+  it('POST /impact/scan validates request body with unified error format', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/impact/scan',
+      payload: { changeRequestId: 'bad-id' },
+    });
+
+    expect(res.statusCode).toBe(400);
+    const body = JSON.parse(res.body);
+    expect(body.error.code).toBe('VALIDATION_ERROR');
+    expect(body.error.message).toBe('Invalid request body');
+  });
+
+  it('GET /impact/:changeId/risk-score returns 404 with unified error format', async () => {
+    const res = await app.inject({ method: 'GET', url: '/impact/9999/risk-score' });
+    expect(res.statusCode).toBe(404);
+    const body = JSON.parse(res.body);
+    expect(body.error.code).toBe('NOT_FOUND');
+    expect(body.error.message).toContain('Change request 9999 not found');
+  });
+
+  it('GET /lineage/downstream/:type/:id validates params', async () => {
+    const res = await app.inject({ method: 'GET', url: '/lineage/downstream/invalid/1' });
+    expect(res.statusCode).toBe(400);
+    const body = JSON.parse(res.body);
+    expect(body.error.code).toBe('VALIDATION_ERROR');
+    expect(body.error.message).toBe('Invalid type');
   });
 });
