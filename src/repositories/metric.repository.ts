@@ -1,23 +1,44 @@
 import { getDb } from '../db/connection';
 import { MetricDefinition, MetricVersion } from '../types';
 
+const metricDefinitionSelect = `
+  id,
+  name,
+  business_domain AS businessDomain,
+  description,
+  formula,
+  owner,
+  priority,
+  created_at AS createdAt,
+  updated_at AS updatedAt
+`;
+
+const metricVersionSelect = `
+  id,
+  metric_id AS metricId,
+  version,
+  formula,
+  change_log AS changeLog,
+  created_at AS createdAt
+`;
+
 export class MetricRepository {
   private db = getDb();
 
   findAll(): MetricDefinition[] {
-    return this.db.prepare('SELECT * FROM metric_definition ORDER BY id DESC').all() as MetricDefinition[];
+    return this.db.prepare(`SELECT ${metricDefinitionSelect} FROM metric_definition ORDER BY id DESC`).all() as MetricDefinition[];
   }
 
   findById(id: number): MetricDefinition | undefined {
-    return this.db.prepare('SELECT * FROM metric_definition WHERE id = ?').get(id) as MetricDefinition | undefined;
+    return this.db.prepare(`SELECT ${metricDefinitionSelect} FROM metric_definition WHERE id = ?`).get(id) as MetricDefinition | undefined;
   }
 
   findByOwner(owner: string): MetricDefinition[] {
-    return this.db.prepare('SELECT * FROM metric_definition WHERE owner = ?').all(owner) as MetricDefinition[];
+    return this.db.prepare(`SELECT ${metricDefinitionSelect} FROM metric_definition WHERE owner = ?`).all(owner) as MetricDefinition[];
   }
 
   findByDomain(domain: string): MetricDefinition[] {
-    return this.db.prepare('SELECT * FROM metric_definition WHERE business_domain = ?').all(domain) as MetricDefinition[];
+    return this.db.prepare(`SELECT ${metricDefinitionSelect} FROM metric_definition WHERE business_domain = ?`).all(domain) as MetricDefinition[];
   }
 
   create(data: Omit<MetricDefinition, 'id' | 'createdAt' | 'updatedAt'>): MetricDefinition {
@@ -54,10 +75,10 @@ export class MetricRepository {
       'INSERT INTO metric_version (metric_id, version, formula, change_log) VALUES (?, ?, ?, ?)'
     );
     const result = stmt.run(data.metricId, data.version, data.formula, data.changeLog);
-    return this.db.prepare('SELECT * FROM metric_version WHERE id = ?').get(Number(result.lastInsertRowid)) as MetricVersion;
+    return this.db.prepare(`SELECT ${metricVersionSelect} FROM metric_version WHERE id = ?`).get(Number(result.lastInsertRowid)) as MetricVersion;
   }
 
   findVersionsByMetricId(metricId: number): MetricVersion[] {
-    return this.db.prepare('SELECT * FROM metric_version WHERE metric_id = ? ORDER BY id DESC').all(metricId) as MetricVersion[];
+    return this.db.prepare(`SELECT ${metricVersionSelect} FROM metric_version WHERE metric_id = ? ORDER BY id DESC`).all(metricId) as MetricVersion[];
   }
 }

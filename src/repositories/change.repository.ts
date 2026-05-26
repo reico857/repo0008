@@ -1,23 +1,36 @@
 import { getDb } from '../db/connection';
 import { ChangeRequest } from '../types';
 
+const changeRequestSelect = `
+  id,
+  change_type AS changeType,
+  target_type AS targetType,
+  target_id AS targetId,
+  description,
+  requester,
+  status,
+  risk_level AS riskLevel,
+  created_at AS createdAt,
+  updated_at AS updatedAt
+`;
+
 export class ChangeRepository {
   private db = getDb();
 
   findAll(): ChangeRequest[] {
-    return this.db.prepare('SELECT * FROM change_request ORDER BY id DESC').all() as ChangeRequest[];
+    return this.db.prepare(`SELECT ${changeRequestSelect} FROM change_request ORDER BY id DESC`).all() as ChangeRequest[];
   }
 
   findById(id: number): ChangeRequest | undefined {
-    return this.db.prepare('SELECT * FROM change_request WHERE id = ?').get(id) as ChangeRequest | undefined;
+    return this.db.prepare(`SELECT ${changeRequestSelect} FROM change_request WHERE id = ?`).get(id) as ChangeRequest | undefined;
   }
 
   findByTarget(targetType: string, targetId: number): ChangeRequest[] {
-    return this.db.prepare('SELECT * FROM change_request WHERE target_type = ? AND target_id = ?').all(targetType, targetId) as ChangeRequest[];
+    return this.db.prepare(`SELECT ${changeRequestSelect} FROM change_request WHERE target_type = ? AND target_id = ?`).all(targetType, targetId) as ChangeRequest[];
   }
 
   findByRequester(requester: string): ChangeRequest[] {
-    return this.db.prepare('SELECT * FROM change_request WHERE requester = ?').all(requester) as ChangeRequest[];
+    return this.db.prepare(`SELECT ${changeRequestSelect} FROM change_request WHERE requester = ?`).all(requester) as ChangeRequest[];
   }
 
   create(data: Omit<ChangeRequest, 'id' | 'createdAt' | 'updatedAt' | 'status' | 'riskLevel'>): ChangeRequest {
