@@ -1,25 +1,30 @@
 import { getDb } from '../db/connection';
 import { OwnerConfirmation } from '../types';
+import { toCamelCase, toCamelCaseList } from '../utils/convert';
 
 export class ConfirmationRepository {
   private db = getDb();
 
   findAll(): OwnerConfirmation[] {
-    return this.db.prepare('SELECT * FROM owner_confirmation ORDER BY id DESC').all() as OwnerConfirmation[];
+    const rows = this.db.prepare('SELECT * FROM owner_confirmation ORDER BY id DESC').all() as Record<string, unknown>[];
+    return toCamelCaseList<OwnerConfirmation>(rows, ['confirmed']);
   }
 
   findById(id: number): OwnerConfirmation | undefined {
-    return this.db.prepare('SELECT * FROM owner_confirmation WHERE id = ?').get(id) as OwnerConfirmation | undefined;
+    const row = this.db.prepare('SELECT * FROM owner_confirmation WHERE id = ?').get(id) as Record<string, unknown> | undefined;
+    return toCamelCase<OwnerConfirmation>(row, ['confirmed']);
   }
 
   findByChangeRequestId(changeRequestId: number): OwnerConfirmation[] {
-    return this.db.prepare('SELECT * FROM owner_confirmation WHERE change_request_id = ?').all(changeRequestId) as OwnerConfirmation[];
+    const rows = this.db.prepare('SELECT * FROM owner_confirmation WHERE change_request_id = ?').all(changeRequestId) as Record<string, unknown>[];
+    return toCamelCaseList<OwnerConfirmation>(rows, ['confirmed']);
   }
 
   findByChangeRequestAndOwner(changeRequestId: number, ownerType: string, ownerId: number): OwnerConfirmation | undefined {
-    return this.db.prepare(
+    const row = this.db.prepare(
       'SELECT * FROM owner_confirmation WHERE change_request_id = ? AND owner_type = ? AND owner_id = ?'
-    ).get(changeRequestId, ownerType, ownerId) as OwnerConfirmation | undefined;
+    ).get(changeRequestId, ownerType, ownerId) as Record<string, unknown> | undefined;
+    return toCamelCase<OwnerConfirmation>(row, ['confirmed']);
   }
 
   create(data: Omit<OwnerConfirmation, 'id' | 'createdAt' | 'confirmedAt'>): OwnerConfirmation {

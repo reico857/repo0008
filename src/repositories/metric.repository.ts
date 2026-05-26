@@ -1,23 +1,28 @@
 import { getDb } from '../db/connection';
 import { MetricDefinition, MetricVersion } from '../types';
+import { toCamelCase, toCamelCaseList } from '../utils/convert';
 
 export class MetricRepository {
   private db = getDb();
 
   findAll(): MetricDefinition[] {
-    return this.db.prepare('SELECT * FROM metric_definition ORDER BY id DESC').all() as MetricDefinition[];
+    const rows = this.db.prepare('SELECT * FROM metric_definition ORDER BY id DESC').all() as Record<string, unknown>[];
+    return toCamelCaseList<MetricDefinition>(rows);
   }
 
   findById(id: number): MetricDefinition | undefined {
-    return this.db.prepare('SELECT * FROM metric_definition WHERE id = ?').get(id) as MetricDefinition | undefined;
+    const row = this.db.prepare('SELECT * FROM metric_definition WHERE id = ?').get(id) as Record<string, unknown> | undefined;
+    return toCamelCase<MetricDefinition>(row);
   }
 
   findByOwner(owner: string): MetricDefinition[] {
-    return this.db.prepare('SELECT * FROM metric_definition WHERE owner = ?').all(owner) as MetricDefinition[];
+    const rows = this.db.prepare('SELECT * FROM metric_definition WHERE owner = ?').all(owner) as Record<string, unknown>[];
+    return toCamelCaseList<MetricDefinition>(rows);
   }
 
   findByDomain(domain: string): MetricDefinition[] {
-    return this.db.prepare('SELECT * FROM metric_definition WHERE business_domain = ?').all(domain) as MetricDefinition[];
+    const rows = this.db.prepare('SELECT * FROM metric_definition WHERE business_domain = ?').all(domain) as Record<string, unknown>[];
+    return toCamelCaseList<MetricDefinition>(rows);
   }
 
   create(data: Omit<MetricDefinition, 'id' | 'createdAt' | 'updatedAt'>): MetricDefinition {
@@ -54,10 +59,12 @@ export class MetricRepository {
       'INSERT INTO metric_version (metric_id, version, formula, change_log) VALUES (?, ?, ?, ?)'
     );
     const result = stmt.run(data.metricId, data.version, data.formula, data.changeLog);
-    return this.db.prepare('SELECT * FROM metric_version WHERE id = ?').get(Number(result.lastInsertRowid)) as MetricVersion;
+    const row = this.db.prepare('SELECT * FROM metric_version WHERE id = ?').get(Number(result.lastInsertRowid)) as Record<string, unknown>;
+    return toCamelCase<MetricVersion>(row)!;
   }
 
   findVersionsByMetricId(metricId: number): MetricVersion[] {
-    return this.db.prepare('SELECT * FROM metric_version WHERE metric_id = ? ORDER BY id DESC').all(metricId) as MetricVersion[];
+    const rows = this.db.prepare('SELECT * FROM metric_version WHERE metric_id = ? ORDER BY id DESC').all(metricId) as Record<string, unknown>[];
+    return toCamelCaseList<MetricVersion>(rows);
   }
 }

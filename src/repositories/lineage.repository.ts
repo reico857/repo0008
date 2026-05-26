@@ -1,29 +1,35 @@
 import { getDb } from '../db/connection';
 import { LineageEdge } from '../types';
+import { toCamelCase, toCamelCaseList } from '../utils/convert';
 
 export class LineageRepository {
   private db = getDb();
 
   findAll(): LineageEdge[] {
-    return this.db.prepare('SELECT * FROM lineage_edge ORDER BY id DESC').all() as LineageEdge[];
+    const rows = this.db.prepare('SELECT * FROM lineage_edge ORDER BY id DESC').all() as Record<string, unknown>[];
+    return toCamelCaseList<LineageEdge>(rows);
   }
 
   findById(id: number): LineageEdge | undefined {
-    return this.db.prepare('SELECT * FROM lineage_edge WHERE id = ?').get(id) as LineageEdge | undefined;
+    const row = this.db.prepare('SELECT * FROM lineage_edge WHERE id = ?').get(id) as Record<string, unknown> | undefined;
+    return toCamelCase<LineageEdge>(row);
   }
 
   findBySource(sourceType: string, sourceId: number): LineageEdge[] {
-    return this.db.prepare('SELECT * FROM lineage_edge WHERE source_type = ? AND source_id = ?').all(sourceType, sourceId) as LineageEdge[];
+    const rows = this.db.prepare('SELECT * FROM lineage_edge WHERE source_type = ? AND source_id = ?').all(sourceType, sourceId) as Record<string, unknown>[];
+    return toCamelCaseList<LineageEdge>(rows);
   }
 
   findByTarget(targetType: string, targetId: number): LineageEdge[] {
-    return this.db.prepare('SELECT * FROM lineage_edge WHERE target_type = ? AND target_id = ?').all(targetType, targetId) as LineageEdge[];
+    const rows = this.db.prepare('SELECT * FROM lineage_edge WHERE target_type = ? AND target_id = ?').all(targetType, targetId) as Record<string, unknown>[];
+    return toCamelCaseList<LineageEdge>(rows);
   }
 
   findBySourceOrTarget(type: string, id: number): LineageEdge[] {
-    return this.db.prepare(
+    const rows = this.db.prepare(
       'SELECT * FROM lineage_edge WHERE (source_type = ? AND source_id = ?) OR (target_type = ? AND target_id = ?)'
-    ).all(type, id, type, id) as LineageEdge[];
+    ).all(type, id, type, id) as Record<string, unknown>[];
+    return toCamelCaseList<LineageEdge>(rows);
   }
 
   create(data: Omit<LineageEdge, 'id' | 'createdAt'>): LineageEdge {
