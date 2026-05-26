@@ -7,6 +7,7 @@
 - Node.js + Fastify + TypeScript
 - SQLite (better-sqlite3)
 - Zod 参数校验
+- Vitest (测试框架)
 
 ## 项目结构
 
@@ -16,7 +17,6 @@
 │   ├── main.ts                  # 应用入口
 │   ├── config/                  # 配置
 │   ├── db/                      # 数据库连接、迁移
-│   ├── models/                  # 数据模型（类型定义）
 │   ├── repositories/            # 数据访问层
 │   ├── services/                # 业务逻辑层
 │   ├── controllers/             # 请求处理层
@@ -28,20 +28,35 @@
 ├── tests/
 │   ├── unit/                    # 单元测试
 │   ├── integration/             # 集成测试
-│   └── http/                    # HTTP 请求示例
+│   ├── http/                    # HTTP 请求示例
+│   └── setup.ts                 # 测试环境设置
 ├── scripts/                     # 脚本（初始化、重置、curl 示例）
+├── .github/
+│   └── workflows/
+│       └── ci.yml               # GitHub Actions CI 配置
+├── .env.example                 # 环境变量模板
 ├── package.json
 ├── tsconfig.json
+├── vitest.config.ts
 └── README.md
 ```
 
-## 安装依赖
+## 快速开始
+
+### 1. 安装依赖
 
 ```bash
 npm install
 ```
 
-## 初始化 SQLite 数据库
+### 2. 配置环境变量（可选）
+
+```bash
+cp .env.example .env
+# 编辑 .env 文件修改配置
+```
+
+### 3. 初始化数据库
 
 ```bash
 npm run db:init
@@ -49,7 +64,7 @@ npm run db:init
 
 这会创建 SQLite 数据库文件并插入种子数据。
 
-## 启动开发服务器
+### 4. 启动开发服务器
 
 ```bash
 npm run dev
@@ -57,11 +72,58 @@ npm run dev
 
 服务默认运行在 `http://localhost:3000`。
 
-## 运行测试
+## 开发指南
+
+### 常用命令
+
+| 命令 | 说明 |
+|------|------|
+| `npm run dev` | 启动开发服务器（热重载） |
+| `npm run build` | 构建 TypeScript 代码 |
+| `npm start` | 启动生产服务器 |
+| `npm run typecheck` | 运行 TypeScript 类型检查 |
+| `npm test` | 运行所有测试 |
+| `npm run test:unit` | 只运行单元测试 |
+| `npm run test:integration` | 只运行集成测试 |
+| `npm run test:watch` | 启动测试监听模式 |
+| `npm run test:coverage` | 运行测试并生成覆盖率报告 |
+| `npm run db:init` | 初始化数据库（建表 + 种子数据） |
+| `npm run db:seed` | 仅填充种子数据 |
+| `npm run db:reset` | 重置数据库（删除 + 重建 + 种子数据） |
+| `npm run db:smoke` | 运行数据库初始化冒烟测试 |
+| `npm run ci` | 运行完整 CI 流程（类型检查 + 冒烟测试 + 覆盖率） |
+| `npm run clean` | 清理构建产物和覆盖率报告 |
+
+### 质量门禁
+
+提交代码前建议运行完整的 CI 检查：
 
 ```bash
-npm test
+npm run ci
 ```
+
+这会依次执行：
+1. 清理旧的构建产物
+2. TypeScript 类型检查
+3. 数据库初始化冒烟测试
+4. 完整测试套件 + 覆盖率报告
+
+### 测试环境说明
+
+- 开发环境使用 `data/lineage.sqlite`
+- 测试环境使用 `data/test.sqlite`（自动隔离）
+- 测试前会自动重置测试数据库，避免污染
+- CI 中会自动创建 `data` 目录
+
+### 环境变量
+
+| 变量名 | 默认值 | 说明 |
+|--------|--------|------|
+| `PORT` | `3000` | 服务端口 |
+| `HOST` | `0.0.0.0` | 服务监听地址 |
+| `DB_PATH` | `./data/lineage.sqlite` | 数据库文件路径 |
+| `LOG_LEVEL` | `info` | 日志级别 (trace/debug/info/warn/error) |
+| `NODE_ENV` | `development` | 运行环境 |
 
 ## 重置数据库
 

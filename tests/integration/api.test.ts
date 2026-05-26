@@ -4,12 +4,13 @@ import { registerRoutes } from '../../src/routes';
 import { getDb, resetDb, closeDb } from '../../src/db/connection';
 import { runMigrations } from '../../src/db/migrations';
 import { seedDatabase } from '../../src/seed';
+import { setupTestEnvironment } from '../setup';
 
 let app: ReturnType<typeof Fastify>;
 
 describe('API Integration Tests', () => {
   beforeAll(async () => {
-    process.env.DB_PATH = './data/test.sqlite';
+    setupTestEnvironment();
     const db = resetDb();
     runMigrations(db);
     seedDatabase(db);

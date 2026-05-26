@@ -5,8 +5,11 @@ export default defineConfig({
     globals: true,
     environment: 'node',
     include: ['tests/**/*.test.ts'],
+    setupFiles: ['./tests/setup.ts'],
     coverage: {
       reporter: ['text', 'json', 'html'],
+      include: ['src/**/*'],
+      exclude: ['src/**/*.d.ts', 'src/seed/**/*'],
     },
   },
 });

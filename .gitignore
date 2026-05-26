@@ -1,8 +1,45 @@
+# Dependencies
 node_modules
+
+# Build output
 dist
+*.tsbuildinfo
+
+# Database files
+data/*.sqlite
+data/*.sqlite-journal
+data/*.sqlite-wal
+data/*.sqlite-shm
 *.sqlite
 *.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+
+# Environment variables
 .env
+.env.local
+.env.*.local
+
+# IDE and OS
 .DS_Store
+.vscode/
+.idea/
+
+# Test coverage
 coverage
+
+# Logs
 *.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Temporary files
+*.tmp
+*.swp
+*.swo
+
+# Vitest
+.vitest
+
