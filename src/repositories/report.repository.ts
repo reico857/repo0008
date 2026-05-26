@@ -1,23 +1,63 @@
 import { getDb } from '../db/connection';
 import { DashboardReport } from '../types';
 
+type ReportRow = {
+  id: number;
+  name: string;
+  businessDomain: string;
+  owner: string;
+  priority: 'core' | 'internal' | 'test';
+  status: 'active' | 'archived' | 'draft';
+  createdAt: string;
+  updatedAt: string;
+};
+
+const REPORT_SELECT = `
+  SELECT
+    id,
+    name,
+    business_domain AS businessDomain,
+    owner,
+    priority,
+    status,
+    created_at AS createdAt,
+    updated_at AS updatedAt
+  FROM dashboard_report
+`;
+
 export class ReportRepository {
   private db = getDb();
 
+  private mapReport(row: ReportRow | undefined): DashboardReport | undefined {
+    if (!row) {
+      return undefined;
+    }
+
+    return row;
+  }
+
+  private mapReports(rows: ReportRow[]): DashboardReport[] {
+    return rows.map(row => this.mapReport(row)!);
+  }
+
   findAll(): DashboardReport[] {
-    return this.db.prepare('SELECT * FROM dashboard_report ORDER BY id DESC').all() as DashboardReport[];
+    const rows = this.db.prepare(`${REPORT_SELECT} ORDER BY id DESC`).all() as ReportRow[];
+    return this.mapReports(rows);
   }
 
   findById(id: number): DashboardReport | undefined {
-    return this.db.prepare('SELECT * FROM dashboard_report WHERE id = ?').get(id) as DashboardReport | undefined;
+    const row = this.db.prepare(`${REPORT_SELECT} WHERE id = ?`).get(id) as ReportRow | undefined;
+    return this.mapReport(row);
   }
 
   findByOwner(owner: string): DashboardReport[] {
-    return this.db.prepare('SELECT * FROM dashboard_report WHERE owner = ?').all(owner) as DashboardReport[];
+    const rows = this.db.prepare(`${REPORT_SELECT} WHERE owner = ?`).all(owner) as ReportRow[];
+    return this.mapReports(rows);
   }
 
   findByDomain(domain: string): DashboardReport[] {
-    return this.db.prepare('SELECT * FROM dashboard_report WHERE business_domain = ?').all(domain) as DashboardReport[];
+    const rows = this.db.prepare(`${REPORT_SELECT} WHERE business_domain = ?`).all(domain) as ReportRow[];
+    return this.mapReports(rows);
   }
 
   create(data: Omit<DashboardReport, 'id' | 'createdAt' | 'updatedAt'>): DashboardReport {

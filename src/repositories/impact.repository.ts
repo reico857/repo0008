@@ -1,19 +1,62 @@
 import { getDb } from '../db/connection';
 import { ImpactResult } from '../types';
 
+type ImpactResultRow = {
+  id: number;
+  changeRequestId: number;
+  affectedType: 'metric' | 'dataset' | 'report';
+  affectedId: number;
+  affectedName: string;
+  impactDepth: number;
+  impactPath: string;
+  riskScore: number;
+  createdAt: string;
+};
+
+const IMPACT_SELECT = `
+  SELECT
+    id,
+    change_request_id AS changeRequestId,
+    affected_type AS affectedType,
+    affected_id AS affectedId,
+    affected_name AS affectedName,
+    impact_depth AS impactDepth,
+    impact_path AS impactPath,
+    risk_score AS riskScore,
+    created_at AS createdAt
+  FROM impact_result
+`;
+
 export class ImpactRepository {
   private db = getDb();
 
+  private mapImpact(row: ImpactResultRow | undefined): ImpactResult | undefined {
+    if (!row) {
+      return undefined;
+    }
+
+    return row;
+  }
+
+  private mapImpacts(rows: ImpactResultRow[]): ImpactResult[] {
+    return rows.map(row => this.mapImpact(row)!);
+  }
+
   findAll(): ImpactResult[] {
-    return this.db.prepare('SELECT * FROM impact_result ORDER BY id DESC').all() as ImpactResult[];
+    const rows = this.db.prepare(`${IMPACT_SELECT} ORDER BY id DESC`).all() as ImpactResultRow[];
+    return this.mapImpacts(rows);
   }
 
   findById(id: number): ImpactResult | undefined {
-    return this.db.prepare('SELECT * FROM impact_result WHERE id = ?').get(id) as ImpactResult | undefined;
+    const row = this.db.prepare(`${IMPACT_SELECT} WHERE id = ?`).get(id) as ImpactResultRow | undefined;
+    return this.mapImpact(row);
   }
 
   findByChangeRequestId(changeRequestId: number): ImpactResult[] {
-    return this.db.prepare('SELECT * FROM impact_result WHERE change_request_id = ? ORDER BY impact_depth DESC, risk_score DESC').all(changeRequestId) as ImpactResult[];
+    const rows = this.db.prepare(
+      `${IMPACT_SELECT} WHERE change_request_id = ? ORDER BY impact_depth DESC, risk_score DESC, id DESC`
+    ).all(changeRequestId) as ImpactResultRow[];
+    return this.mapImpacts(rows);
   }
 
   create(data: Omit<ImpactResult, 'id' | 'createdAt'>): ImpactResult {
@@ -38,7 +81,14 @@ export class ImpactRepository {
         SUM(CASE WHEN affected_type = 'report' THEN 1 ELSE 0 END) as reports,
         MAX(impact_depth) as maxDepth
       FROM impact_result WHERE change_request_id = ?`
-    ).get(changeRequestId) as any;
+    ).get(changeRequestId) as {
+      total: number | null;
+      metrics: number | null;
+      datasets: number | null;
+      reports: number | null;
+      maxDepth: number | null;
+    };
+
     return {
       total: rows.total || 0,
       metrics: rows.metrics || 0,

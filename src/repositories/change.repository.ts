@@ -1,23 +1,67 @@
 import { getDb } from '../db/connection';
 import { ChangeRequest } from '../types';
 
+type ChangeRequestRow = {
+  id: number;
+  changeType: 'metric_update' | 'field_rename' | 'field_delete' | 'formula_change';
+  targetType: 'metric' | 'dataset' | 'report';
+  targetId: number;
+  description: string;
+  requester: string;
+  status: 'pending' | 'scanning' | 'reviewing' | 'confirmed' | 'rejected';
+  riskLevel: 'low' | 'medium' | 'high' | 'critical';
+  createdAt: string;
+  updatedAt: string;
+};
+
+const CHANGE_SELECT = `
+  SELECT
+    id,
+    change_type AS changeType,
+    target_type AS targetType,
+    target_id AS targetId,
+    description,
+    requester,
+    status,
+    risk_level AS riskLevel,
+    created_at AS createdAt,
+    updated_at AS updatedAt
+  FROM change_request
+`;
+
 export class ChangeRepository {
   private db = getDb();
 
+  private mapChange(row: ChangeRequestRow | undefined): ChangeRequest | undefined {
+    if (!row) {
+      return undefined;
+    }
+
+    return row;
+  }
+
+  private mapChanges(rows: ChangeRequestRow[]): ChangeRequest[] {
+    return rows.map(row => this.mapChange(row)!);
+  }
+
   findAll(): ChangeRequest[] {
-    return this.db.prepare('SELECT * FROM change_request ORDER BY id DESC').all() as ChangeRequest[];
+    const rows = this.db.prepare(`${CHANGE_SELECT} ORDER BY id DESC`).all() as ChangeRequestRow[];
+    return this.mapChanges(rows);
   }
 
   findById(id: number): ChangeRequest | undefined {
-    return this.db.prepare('SELECT * FROM change_request WHERE id = ?').get(id) as ChangeRequest | undefined;
+    const row = this.db.prepare(`${CHANGE_SELECT} WHERE id = ?`).get(id) as ChangeRequestRow | undefined;
+    return this.mapChange(row);
   }
 
   findByTarget(targetType: string, targetId: number): ChangeRequest[] {
-    return this.db.prepare('SELECT * FROM change_request WHERE target_type = ? AND target_id = ?').all(targetType, targetId) as ChangeRequest[];
+    const rows = this.db.prepare(`${CHANGE_SELECT} WHERE target_type = ? AND target_id = ?`).all(targetType, targetId) as ChangeRequestRow[];
+    return this.mapChanges(rows);
   }
 
   findByRequester(requester: string): ChangeRequest[] {
-    return this.db.prepare('SELECT * FROM change_request WHERE requester = ?').all(requester) as ChangeRequest[];
+    const rows = this.db.prepare(`${CHANGE_SELECT} WHERE requester = ?`).all(requester) as ChangeRequestRow[];
+    return this.mapChanges(rows);
   }
 
   create(data: Omit<ChangeRequest, 'id' | 'createdAt' | 'updatedAt' | 'status' | 'riskLevel'>): ChangeRequest {

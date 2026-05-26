@@ -1,23 +1,68 @@
 import { getDb } from '../db/connection';
 import { DatasetField } from '../types';
 
+type DatasetFieldRow = {
+  id: number;
+  datasetName: string;
+  fieldName: string;
+  fieldType: string;
+  description: string;
+  owner: string;
+  isPrimaryKey: number | boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+const DATASET_SELECT = `
+  SELECT
+    id,
+    dataset_name AS datasetName,
+    field_name AS fieldName,
+    field_type AS fieldType,
+    description,
+    owner,
+    is_primary_key AS isPrimaryKey,
+    created_at AS createdAt,
+    updated_at AS updatedAt
+  FROM dataset_field
+`;
+
 export class DatasetRepository {
   private db = getDb();
 
+  private mapDataset(row: DatasetFieldRow | undefined): DatasetField | undefined {
+    if (!row) {
+      return undefined;
+    }
+
+    return {
+      ...row,
+      isPrimaryKey: Boolean(row.isPrimaryKey),
+    };
+  }
+
+  private mapDatasets(rows: DatasetFieldRow[]): DatasetField[] {
+    return rows.map(row => this.mapDataset(row)!);
+  }
+
   findAll(): DatasetField[] {
-    return this.db.prepare('SELECT * FROM dataset_field ORDER BY id DESC').all() as DatasetField[];
+    const rows = this.db.prepare(`${DATASET_SELECT} ORDER BY id DESC`).all() as DatasetFieldRow[];
+    return this.mapDatasets(rows);
   }
 
   findById(id: number): DatasetField | undefined {
-    return this.db.prepare('SELECT * FROM dataset_field WHERE id = ?').get(id) as DatasetField | undefined;
+    const row = this.db.prepare(`${DATASET_SELECT} WHERE id = ?`).get(id) as DatasetFieldRow | undefined;
+    return this.mapDataset(row);
   }
 
   findByDatasetName(datasetName: string): DatasetField[] {
-    return this.db.prepare('SELECT * FROM dataset_field WHERE dataset_name = ?').all(datasetName) as DatasetField[];
+    const rows = this.db.prepare(`${DATASET_SELECT} WHERE dataset_name = ?`).all(datasetName) as DatasetFieldRow[];
+    return this.mapDatasets(rows);
   }
 
   findByOwner(owner: string): DatasetField[] {
-    return this.db.prepare('SELECT * FROM dataset_field WHERE owner = ?').all(owner) as DatasetField[];
+    const rows = this.db.prepare(`${DATASET_SELECT} WHERE owner = ?`).all(owner) as DatasetFieldRow[];
+    return this.mapDatasets(rows);
   }
 
   create(data: Omit<DatasetField, 'id' | 'createdAt' | 'updatedAt'>): DatasetField {

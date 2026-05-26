@@ -1,25 +1,70 @@
 import { getDb } from '../db/connection';
 import { OwnerConfirmation } from '../types';
 
+type OwnerConfirmationRow = {
+  id: number;
+  changeRequestId: number;
+  ownerType: 'metric' | 'dataset' | 'report';
+  ownerId: number;
+  ownerName: string;
+  confirmed: number | boolean;
+  confirmedAt: string | null;
+  comment: string | null;
+  createdAt: string;
+};
+
+const CONFIRMATION_SELECT = `
+  SELECT
+    id,
+    change_request_id AS changeRequestId,
+    owner_type AS ownerType,
+    owner_id AS ownerId,
+    owner_name AS ownerName,
+    confirmed,
+    confirmed_at AS confirmedAt,
+    comment,
+    created_at AS createdAt
+  FROM owner_confirmation
+`;
+
 export class ConfirmationRepository {
   private db = getDb();
 
+  private mapConfirmation(row: OwnerConfirmationRow | undefined): OwnerConfirmation | undefined {
+    if (!row) {
+      return undefined;
+    }
+
+    return {
+      ...row,
+      confirmed: Boolean(row.confirmed),
+    };
+  }
+
+  private mapConfirmations(rows: OwnerConfirmationRow[]): OwnerConfirmation[] {
+    return rows.map(row => this.mapConfirmation(row)!);
+  }
+
   findAll(): OwnerConfirmation[] {
-    return this.db.prepare('SELECT * FROM owner_confirmation ORDER BY id DESC').all() as OwnerConfirmation[];
+    const rows = this.db.prepare(`${CONFIRMATION_SELECT} ORDER BY id DESC`).all() as OwnerConfirmationRow[];
+    return this.mapConfirmations(rows);
   }
 
   findById(id: number): OwnerConfirmation | undefined {
-    return this.db.prepare('SELECT * FROM owner_confirmation WHERE id = ?').get(id) as OwnerConfirmation | undefined;
+    const row = this.db.prepare(`${CONFIRMATION_SELECT} WHERE id = ?`).get(id) as OwnerConfirmationRow | undefined;
+    return this.mapConfirmation(row);
   }
 
   findByChangeRequestId(changeRequestId: number): OwnerConfirmation[] {
-    return this.db.prepare('SELECT * FROM owner_confirmation WHERE change_request_id = ?').all(changeRequestId) as OwnerConfirmation[];
+    const rows = this.db.prepare(`${CONFIRMATION_SELECT} WHERE change_request_id = ? ORDER BY id DESC`).all(changeRequestId) as OwnerConfirmationRow[];
+    return this.mapConfirmations(rows);
   }
 
   findByChangeRequestAndOwner(changeRequestId: number, ownerType: string, ownerId: number): OwnerConfirmation | undefined {
-    return this.db.prepare(
-      'SELECT * FROM owner_confirmation WHERE change_request_id = ? AND owner_type = ? AND owner_id = ?'
-    ).get(changeRequestId, ownerType, ownerId) as OwnerConfirmation | undefined;
+    const row = this.db.prepare(
+      `${CONFIRMATION_SELECT} WHERE change_request_id = ? AND owner_type = ? AND owner_id = ?`
+    ).get(changeRequestId, ownerType, ownerId) as OwnerConfirmationRow | undefined;
+    return this.mapConfirmation(row);
   }
 
   create(data: Omit<OwnerConfirmation, 'id' | 'createdAt' | 'confirmedAt'>): OwnerConfirmation {
@@ -38,6 +83,8 @@ export class ConfirmationRepository {
       values.push(data.confirmed ? 1 : 0);
       if (data.confirmed) {
         sets.push('confirmed_at = datetime("now")');
+      } else {
+        sets.push('confirmed_at = NULL');
       }
     }
     if (data.comment !== undefined) { sets.push('comment = ?'); values.push(data.comment); }

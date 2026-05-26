@@ -5,7 +5,7 @@ import { MetricRepository } from '../repositories/metric.repository';
 import { DatasetRepository } from '../repositories/dataset.repository';
 import { ReportRepository } from '../repositories/report.repository';
 import { ConfirmationRepository } from '../repositories/confirmation.repository';
-import { ImpactResult, ChangeRequest, LineageEdge } from '../types';
+import { ImpactResult } from '../types';
 import { calculateRiskScore } from '../utils/risk';
 import { buildLineagePath } from '../utils/lineage';
 import { logInfo } from '../utils/logger';
@@ -38,86 +38,68 @@ export class ImpactService {
     this.impactRepo.deleteByChangeRequestId(changeRequestId);
     this.confirmationRepo.deleteByChangeRequestId(changeRequestId);
 
-    const allEdges = this.lineageRepo.findAll();
-    const graph = buildLineagePath(allEdges, change.targetId, change.targetType);
-
+    const graph = buildLineagePath(this.lineageRepo.findAll(), change.targetId, change.targetType);
     const results: ImpactResult[] = [];
-    const confirmations: Array<{ ownerType: string; ownerId: number; ownerName: string }> = [];
+    const confirmations: Array<{ ownerType: 'metric' | 'dataset' | 'report'; ownerId: number; ownerName: string }> = [];
 
     for (const [key, value] of graph.entries()) {
-      if (value.depth === 0) continue;
-      if (value.depth > maxDepth) continue;
-
-      const [affectedType, idStr] = key.split(':');
-      const affectedId = Number(idStr);
-      let affectedName = '';
-      let owner = '';
-      let priority = 'internal';
-
-      if (affectedType === 'metric') {
-        const m = this.metricRepo.findById(affectedId);
-        if (m) { affectedName = m.name; owner = m.owner; priority = m.priority; }
-      } else if (affectedType === 'dataset') {
-        const d = this.datasetRepo.findById(affectedId);
-        if (d) { affectedName = `${d.datasetName}.${d.fieldName}`; owner = d.owner; priority = 'internal'; }
-      } else if (affectedType === 'report') {
-        const r = this.reportRepo.findById(affectedId);
-        if (r) { affectedName = r.name; owner = r.owner; priority = r.priority; }
+      if (value.depth === 0 || value.depth > maxDepth) {
+        continue;
       }
 
-      if (!affectedName) continue;
+      const [affectedType, idStr] = key.split(':') as ['metric' | 'dataset' | 'report', string];
+      const affectedId = Number(idStr);
+      const affectedObject = this.resolveAffectedObject(affectedType, affectedId);
 
-      const riskScore = this.calculateItemRiskScore(change.changeType, value.depth, priority);
+      if (!affectedObject) {
+        continue;
+      }
 
       const impact = this.impactRepo.create({
         changeRequestId,
-        affectedType: affectedType as 'metric' | 'dataset' | 'report',
+        affectedType,
         affectedId,
-        affectedName,
+        affectedName: affectedObject.name,
         impactDepth: value.depth,
         impactPath: value.path,
-        riskScore,
+        riskScore: this.calculateItemRiskScore(change.changeType, value.depth, affectedObject.priority),
       });
       results.push(impact);
 
-      if (owner) {
-        const existing = confirmations.find(c => c.ownerType === affectedType && c.ownerId === affectedId);
+      if (affectedObject.owner) {
+        const existing = confirmations.find(
+          confirmation => confirmation.ownerType === affectedType && confirmation.ownerId === affectedId
+        );
         if (!existing) {
-          confirmations.push({ ownerType: affectedType, ownerId: affectedId, ownerName: owner });
+          confirmations.push({
+            ownerType: affectedType,
+            ownerId: affectedId,
+            ownerName: affectedObject.owner,
+          });
         }
       }
     }
 
-    for (const c of confirmations) {
+    for (const confirmation of confirmations) {
       this.confirmationRepo.create({
         changeRequestId,
-        ownerType: c.ownerType as 'metric' | 'dataset' | 'report',
-        ownerId: c.ownerId,
-        ownerName: c.ownerName,
+        ownerType: confirmation.ownerType,
+        ownerId: confirmation.ownerId,
+        ownerName: confirmation.ownerName,
         confirmed: false,
         comment: null,
       });
     }
 
     const stats = this.impactRepo.getAggregatedStats(changeRequestId);
-    const allConfirmed = confirmations.length === 0 || false;
-
+    const reportCounts = this.countReportsByPriority(results);
     const risk = calculateRiskScore(
       change.changeType,
       stats.maxDepth,
-      results.filter(r => {
-        const rep = r.affectedType === 'report' ? this.reportRepo.findById(r.affectedId) : null;
-        return rep?.priority === 'core';
-      }).length,
-      results.filter(r => {
-        const rep = r.affectedType === 'report' ? this.reportRepo.findById(r.affectedId) : null;
-        return rep?.priority === 'internal';
-      }).length,
-      results.filter(r => {
-        const rep = r.affectedType === 'report' ? this.reportRepo.findById(r.affectedId) : null;
-        return rep?.priority === 'test';
-      }).length,
-      allConfirmed
+      reportCounts.core,
+      reportCounts.internal,
+      reportCounts.test,
+      confirmations.length === 0
     );
 
     this.changeRepo.update(changeRequestId, { status: 'reviewing', riskLevel: risk.level });
@@ -171,38 +153,27 @@ export class ImpactService {
 
     const results = this.impactRepo.findByChangeRequestId(changeRequestId);
     const confirmations = this.confirmationRepo.findByChangeRequestId(changeRequestId);
-    const confirmedCount = confirmations.filter(c => c.confirmed).length;
+    const confirmedCount = confirmations.filter(confirmation => confirmation.confirmed).length;
     const totalConfirmations = confirmations.length;
     const allConfirmed = totalConfirmations > 0 && confirmedCount === totalConfirmations;
-
     const stats = this.impactRepo.getAggregatedStats(changeRequestId);
+    const reportCounts = this.countReportsByPriority(results);
 
-    const coreCount = results.filter(r => {
-      if (r.affectedType !== 'report') return false;
-      const rep = this.reportRepo.findById(r.affectedId);
-      return rep?.priority === 'core';
-    }).length;
-
-    const internalCount = results.filter(r => {
-      if (r.affectedType !== 'report') return false;
-      const rep = this.reportRepo.findById(r.affectedId);
-      return rep?.priority === 'internal';
-    }).length;
-
-    const testCount = results.filter(r => {
-      if (r.affectedType !== 'report') return false;
-      const rep = this.reportRepo.findById(r.affectedId);
-      return rep?.priority === 'test';
-    }).length;
-
-    const risk = calculateRiskScore(change.changeType, stats.maxDepth, coreCount, internalCount, testCount, allConfirmed);
+    const risk = calculateRiskScore(
+      change.changeType,
+      stats.maxDepth,
+      reportCounts.core,
+      reportCounts.internal,
+      reportCounts.test,
+      allConfirmed
+    );
 
     const factors = [
       { factor: 'change_type', weight: 1, score: risk.score * 0.3 },
       { factor: 'impact_depth', weight: 1, score: stats.maxDepth * 8 },
-      { factor: 'core_reports', weight: coreCount, score: coreCount * 15 },
-      { factor: 'internal_reports', weight: internalCount, score: internalCount * 6 },
-      { factor: 'test_reports', weight: testCount, score: testCount * 1 },
+      { factor: 'core_reports', weight: reportCounts.core, score: reportCounts.core * 15 },
+      { factor: 'internal_reports', weight: reportCounts.internal, score: reportCounts.internal * 6 },
+      { factor: 'test_reports', weight: reportCounts.test, score: reportCounts.test * 1 },
       { factor: 'confirmation_status', weight: 1, score: allConfirmed ? 0 : 20 },
     ];
 
@@ -214,5 +185,67 @@ export class ImpactService {
       confirmedCount,
       totalConfirmations,
     };
+  }
+
+  private resolveAffectedObject(type: 'metric' | 'dataset' | 'report', id: number): {
+    name: string;
+    owner: string;
+    priority: 'core' | 'internal' | 'test';
+  } | null {
+    if (type === 'metric') {
+      const metric = this.metricRepo.findById(id);
+      if (!metric) {
+        return null;
+      }
+
+      return {
+        name: metric.name,
+        owner: metric.owner,
+        priority: metric.priority,
+      };
+    }
+
+    if (type === 'dataset') {
+      const dataset = this.datasetRepo.findById(id);
+      if (!dataset) {
+        return null;
+      }
+
+      return {
+        name: `${dataset.datasetName}.${dataset.fieldName}`,
+        owner: dataset.owner,
+        priority: 'internal',
+      };
+    }
+
+    const report = this.reportRepo.findById(id);
+    if (!report) {
+      return null;
+    }
+
+    return {
+      name: report.name,
+      owner: report.owner,
+      priority: report.priority,
+    };
+  }
+
+  private countReportsByPriority(results: ImpactResult[]): { core: number; internal: number; test: number } {
+    return results.reduce(
+      (counts, result) => {
+        if (result.affectedType !== 'report') {
+          return counts;
+        }
+
+        const report = this.reportRepo.findById(result.affectedId);
+        if (!report) {
+          return counts;
+        }
+
+        counts[report.priority] += 1;
+        return counts;
+      },
+      { core: 0, internal: 0, test: 0 }
+    );
   }
 }

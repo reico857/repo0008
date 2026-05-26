@@ -24,10 +24,9 @@ export class ConfirmationService {
     if (!confirmation) return undefined;
 
     const updated = this.repo.update(id, data);
+    if (!updated) return undefined;
 
-    if (data.confirmed) {
-      this.checkAllConfirmed(confirmation.changeRequestId);
-    }
+    this.syncChangeStatus(updated.changeRequestId);
 
     return updated;
   }
@@ -40,16 +39,24 @@ export class ConfirmationService {
     return this.repo.findByChangeRequestId(changeRequestId);
   }
 
-  private checkAllConfirmed(changeRequestId: number): void {
+  private syncChangeStatus(changeRequestId: number): void {
     const confirmations = this.repo.findByChangeRequestId(changeRequestId);
+    const change = this.changeRepo.findById(changeRequestId);
+
+    if (!change) {
+      return;
+    }
+
     const allConfirmed = confirmations.length > 0 && confirmations.every(c => c.confirmed);
 
-    if (allConfirmed) {
-      const change = this.changeRepo.findById(changeRequestId);
-      if (change && change.status === 'reviewing') {
-        this.changeRepo.update(changeRequestId, { status: 'confirmed' });
-        logInfo('All owners confirmed', { changeRequestId });
-      }
+    if (allConfirmed && change.status === 'reviewing') {
+      this.changeRepo.update(changeRequestId, { status: 'confirmed' });
+      logInfo('All owners confirmed', { changeRequestId });
+      return;
+    }
+
+    if (!allConfirmed && change.status === 'confirmed') {
+      this.changeRepo.update(changeRequestId, { status: 'reviewing' });
     }
   }
 }
