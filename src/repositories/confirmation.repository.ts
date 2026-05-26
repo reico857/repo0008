@@ -1,25 +1,49 @@
 import { getDb } from '../db/connection';
 import { OwnerConfirmation } from '../types';
 
+const SELECT_COLS = [
+  'id',
+  'change_request_id AS changeRequestId',
+  'owner_type AS ownerType',
+  'owner_id AS ownerId',
+  'owner_name AS ownerName',
+  'confirmed',
+  'confirmed_at AS confirmedAt',
+  'comment',
+  'created_at AS createdAt',
+].join(', ');
+
+function mapRow(row: any): OwnerConfirmation | undefined {
+  if (!row) return undefined;
+  return {
+    ...row,
+    confirmed: row.confirmed === 1 || row.confirmed === true,
+  };
+}
+
 export class ConfirmationRepository {
   private db = getDb();
 
   findAll(): OwnerConfirmation[] {
-    return this.db.prepare('SELECT * FROM owner_confirmation ORDER BY id DESC').all() as OwnerConfirmation[];
+    const rows = this.db.prepare(`SELECT ${SELECT_COLS} FROM owner_confirmation ORDER BY id DESC`).all() as any[];
+    return rows.map(mapRow).filter((r): r is OwnerConfirmation => r !== undefined);
   }
 
   findById(id: number): OwnerConfirmation | undefined {
-    return this.db.prepare('SELECT * FROM owner_confirmation WHERE id = ?').get(id) as OwnerConfirmation | undefined;
+    const row = this.db.prepare(`SELECT ${SELECT_COLS} FROM owner_confirmation WHERE id = ?`).get(id) as any;
+    return mapRow(row);
   }
 
   findByChangeRequestId(changeRequestId: number): OwnerConfirmation[] {
-    return this.db.prepare('SELECT * FROM owner_confirmation WHERE change_request_id = ?').all(changeRequestId) as OwnerConfirmation[];
+    const rows = this.db.prepare(`SELECT ${SELECT_COLS} FROM owner_confirmation WHERE change_request_id = ?`).all(changeRequestId) as any[];
+    return rows.map(mapRow).filter((r): r is OwnerConfirmation => r !== undefined);
   }
 
   findByChangeRequestAndOwner(changeRequestId: number, ownerType: string, ownerId: number): OwnerConfirmation | undefined {
-    return this.db.prepare(
-      'SELECT * FROM owner_confirmation WHERE change_request_id = ? AND owner_type = ? AND owner_id = ?'
-    ).get(changeRequestId, ownerType, ownerId) as OwnerConfirmation | undefined;
+    const row = this.db.prepare(
+      `SELECT ${SELECT_COLS} FROM owner_confirmation WHERE change_request_id = ? AND owner_type = ? AND owner_id = ?`
+    ).get(changeRequestId, ownerType, ownerId) as any;
+    return mapRow(row);
   }
 
   create(data: Omit<OwnerConfirmation, 'id' | 'createdAt' | 'confirmedAt'>): OwnerConfirmation {

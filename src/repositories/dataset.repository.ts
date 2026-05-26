@@ -1,23 +1,47 @@
 import { getDb } from '../db/connection';
 import { DatasetField } from '../types';
 
+const SELECT_COLS = [
+  'id',
+  'dataset_name AS datasetName',
+  'field_name AS fieldName',
+  'field_type AS fieldType',
+  'description',
+  'owner',
+  'is_primary_key AS isPrimaryKey',
+  'created_at AS createdAt',
+  'updated_at AS updatedAt',
+].join(', ');
+
+function mapRow(row: any): DatasetField | undefined {
+  if (!row) return undefined;
+  return {
+    ...row,
+    isPrimaryKey: row.isPrimaryKey === 1 || row.isPrimaryKey === true,
+  };
+}
+
 export class DatasetRepository {
   private db = getDb();
 
   findAll(): DatasetField[] {
-    return this.db.prepare('SELECT * FROM dataset_field ORDER BY id DESC').all() as DatasetField[];
+    const rows = this.db.prepare(`SELECT ${SELECT_COLS} FROM dataset_field ORDER BY id DESC`).all() as any[];
+    return rows.map(mapRow).filter((r): r is DatasetField => r !== undefined);
   }
 
   findById(id: number): DatasetField | undefined {
-    return this.db.prepare('SELECT * FROM dataset_field WHERE id = ?').get(id) as DatasetField | undefined;
+    const row = this.db.prepare(`SELECT ${SELECT_COLS} FROM dataset_field WHERE id = ?`).get(id) as any;
+    return mapRow(row);
   }
 
   findByDatasetName(datasetName: string): DatasetField[] {
-    return this.db.prepare('SELECT * FROM dataset_field WHERE dataset_name = ?').all(datasetName) as DatasetField[];
+    const rows = this.db.prepare(`SELECT ${SELECT_COLS} FROM dataset_field WHERE dataset_name = ?`).all(datasetName) as any[];
+    return rows.map(mapRow).filter((r): r is DatasetField => r !== undefined);
   }
 
   findByOwner(owner: string): DatasetField[] {
-    return this.db.prepare('SELECT * FROM dataset_field WHERE owner = ?').all(owner) as DatasetField[];
+    const rows = this.db.prepare(`SELECT ${SELECT_COLS} FROM dataset_field WHERE owner = ?`).all(owner) as any[];
+    return rows.map(mapRow).filter((r): r is DatasetField => r !== undefined);
   }
 
   create(data: Omit<DatasetField, 'id' | 'createdAt' | 'updatedAt'>): DatasetField {
