@@ -1,23 +1,28 @@
 import { getDb } from '../db/connection';
 import { ChangeRequest } from '../types';
+import { mapKeysToCamelCase } from '../utils/mapper';
 
 export class ChangeRepository {
   private db = getDb();
 
   findAll(): ChangeRequest[] {
-    return this.db.prepare('SELECT * FROM change_request ORDER BY id DESC').all() as ChangeRequest[];
+    const rows = this.db.prepare('SELECT * FROM change_request ORDER BY id DESC').all();
+    return mapKeysToCamelCase(rows);
   }
 
   findById(id: number): ChangeRequest | undefined {
-    return this.db.prepare('SELECT * FROM change_request WHERE id = ?').get(id) as ChangeRequest | undefined;
+    const row = this.db.prepare('SELECT * FROM change_request WHERE id = ?').get(id);
+    return row ? mapKeysToCamelCase(row) : undefined;
   }
 
   findByTarget(targetType: string, targetId: number): ChangeRequest[] {
-    return this.db.prepare('SELECT * FROM change_request WHERE target_type = ? AND target_id = ?').all(targetType, targetId) as ChangeRequest[];
+    const rows = this.db.prepare('SELECT * FROM change_request WHERE target_type = ? AND target_id = ?').all(targetType, targetId);
+    return mapKeysToCamelCase(rows);
   }
 
   findByRequester(requester: string): ChangeRequest[] {
-    return this.db.prepare('SELECT * FROM change_request WHERE requester = ?').all(requester) as ChangeRequest[];
+    const rows = this.db.prepare('SELECT * FROM change_request WHERE requester = ?').all(requester);
+    return mapKeysToCamelCase(rows);
   }
 
   create(data: Omit<ChangeRequest, 'id' | 'createdAt' | 'updatedAt' | 'status' | 'riskLevel'>): ChangeRequest {

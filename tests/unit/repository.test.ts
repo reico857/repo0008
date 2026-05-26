@@ -107,9 +107,15 @@ describe('Repository Tests', () => {
     });
     expect(created.id).toBeDefined();
     expect(created.status).toBe('pending');
+    expect(created.changeType).toBe('field_rename');
+    expect(created.targetType).toBe('dataset');
+    expect(created.targetId).toBe(1);
 
     const updated = repo.update(created.id, { status: 'reviewing' });
     expect(updated?.status).toBe('reviewing');
+
+    const found = repo.findById(created.id);
+    expect(found?.changeType).toBe('field_rename');
 
     repo.delete(created.id);
   });

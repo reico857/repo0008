@@ -1,7 +1,7 @@
 export const config = {
-  port: Number(process.env.PORT || 3000),
-  host: process.env.HOST || '0.0.0.0',
-  dbPath: process.env.DB_PATH || './data/lineage.sqlite',
-  env: process.env.NODE_ENV || 'development',
-  logLevel: process.env.LOG_LEVEL || 'info',
+  get port() { return Number(process.env.PORT || 3000); },
+  get host() { return process.env.HOST || '0.0.0.0'; },
+  get dbPath() { return process.env.DB_PATH || './data/lineage.sqlite'; },
+  get env() { return process.env.NODE_ENV || 'development'; },
+  get logLevel() { return process.env.LOG_LEVEL || 'info'; },
 } as const;

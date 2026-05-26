@@ -1,19 +1,23 @@
 import { getDb } from '../db/connection';
 import { ImpactResult } from '../types';
+import { mapKeysToCamelCase } from '../utils/mapper';
 
 export class ImpactRepository {
   private db = getDb();
 
   findAll(): ImpactResult[] {
-    return this.db.prepare('SELECT * FROM impact_result ORDER BY id DESC').all() as ImpactResult[];
+    const rows = this.db.prepare('SELECT * FROM impact_result ORDER BY id DESC').all();
+    return mapKeysToCamelCase(rows);
   }
 
   findById(id: number): ImpactResult | undefined {
-    return this.db.prepare('SELECT * FROM impact_result WHERE id = ?').get(id) as ImpactResult | undefined;
+    const row = this.db.prepare('SELECT * FROM impact_result WHERE id = ?').get(id);
+    return row ? mapKeysToCamelCase(row) : undefined;
   }
 
   findByChangeRequestId(changeRequestId: number): ImpactResult[] {
-    return this.db.prepare('SELECT * FROM impact_result WHERE change_request_id = ? ORDER BY impact_depth DESC, risk_score DESC').all(changeRequestId) as ImpactResult[];
+    const rows = this.db.prepare('SELECT * FROM impact_result WHERE change_request_id = ? ORDER BY impact_depth DESC, risk_score DESC').all(changeRequestId);
+    return mapKeysToCamelCase(rows);
   }
 
   create(data: Omit<ImpactResult, 'id' | 'createdAt'>): ImpactResult {
