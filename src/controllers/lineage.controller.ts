@@ -1,6 +1,6 @@
 import { FastifyReply, FastifyRequest } from 'fastify';
 import { LineageService } from '../services/lineage.service';
-import { CreateLineageEdgeRequestSchema } from '../schemas/lineage.schema';
+import { CreateLineageEdgeRequestSchema, LineageGraphQuerySchema } from '../schemas/lineage.schema';
 
 export class LineageController {
   private service = new LineageService();
@@ -51,9 +51,22 @@ export class LineageController {
     return reply.send({ data: edges });
   }
 
-  async getImpactGraph(request: FastifyRequest<{ Params: { type: string; id: string } }>, reply: FastifyReply) {
-    const type = request.params.type;
+  async getImpactGraph(request: FastifyRequest<{ Params: { type: string; id: string }; Querystring?: unknown }>, reply: FastifyReply) {
+    const type = request.params.type as 'metric' | 'dataset' | 'report';
     const id = Number(request.params.id);
+    
+    const parsedQuery = LineageGraphQuerySchema.safeParse(request.query);
+    if (parsedQuery.success) {
+      const { direction, maxDepth } = parsedQuery.data;
+      const graph = this.service.getLineageGraph(
+        type,
+        id,
+        direction,
+        typeof maxDepth === 'string' ? Number(maxDepth) : maxDepth
+      );
+      return reply.send(graph);
+    }
+
     const graph = this.service.getImpactGraph(type, id);
     const entries = Array.from(graph.entries()).map(([key, value]) => ({ key, ...value }));
     return reply.send({ data: entries });
