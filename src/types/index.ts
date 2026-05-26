@@ -91,3 +91,41 @@ export interface ImpactResult {
 }
 
 export type PriorityWeight = Record<string, number>;
+
+export type EntityType = 'metric' | 'dataset' | 'report';
+
+export type Direction = 'upstream' | 'downstream' | 'both';
+
+export interface GraphNode {
+  id: number;
+  type: EntityType;
+  name: string;
+  depth: number;
+  owner: string;
+  priority?: string;
+}
+
+export interface GraphEdge {
+  sourceType: EntityType;
+  sourceId: number;
+  targetType: EntityType;
+  targetId: number;
+  edgeType: string;
+}
+
+export interface LineageGraph {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+  startNode: GraphNode;
+  direction: Direction;
+  maxDepth: number;
+  truncated: boolean;
+  cycleDetected: boolean;
+}
+
+export interface GraphQueryParams {
+  type: EntityType;
+  id: number;
+  direction: Direction;
+  maxDepth: number;
+}

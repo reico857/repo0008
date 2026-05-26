@@ -26,5 +26,38 @@ export const LineageQuerySchema = z.object({
   maxDepth: z.string().or(z.number()).optional(),
 });
 
+export const GraphQuerySchema = z.object({
+  direction: z.enum(['upstream', 'downstream', 'both']).default('downstream'),
+  maxDepth: z.coerce.number().int().min(1).max(20).default(10),
+});
+
+export const GraphNodeSchema = z.object({
+  id: z.number(),
+  type: z.enum(['metric', 'dataset', 'report']),
+  name: z.string(),
+  depth: z.number(),
+  owner: z.string(),
+  priority: z.string().optional(),
+});
+
+export const GraphEdgeSchema = z.object({
+  sourceType: z.enum(['metric', 'dataset', 'report']),
+  sourceId: z.number(),
+  targetType: z.enum(['metric', 'dataset', 'report']),
+  targetId: z.number(),
+  edgeType: z.string(),
+});
+
+export const LineageGraphResponseSchema = z.object({
+  nodes: z.array(GraphNodeSchema),
+  edges: z.array(GraphEdgeSchema),
+  startNode: GraphNodeSchema,
+  direction: z.enum(['upstream', 'downstream', 'both']),
+  maxDepth: z.number(),
+  truncated: z.boolean(),
+  cycleDetected: z.boolean(),
+});
+
 export type CreateLineageEdgeRequest = z.infer<typeof CreateLineageEdgeRequestSchema>;
 export type LineageQuery = z.infer<typeof LineageQuerySchema>;
+export type GraphQuery = z.infer<typeof GraphQuerySchema>;
