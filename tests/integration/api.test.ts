@@ -90,7 +90,7 @@ describe('API Integration Tests', () => {
     });
     expect(res.statusCode).toBe(201);
     const body = JSON.parse(res.body);
-    expect(body.data.change_type || body.data.changeType).toBe('field_rename');
+    expect(body.data.change_type).toBe('field_rename');
   });
 
   it('POST /impact/scan scans impact', async () => {
