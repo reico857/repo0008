@@ -1,3 +1,8 @@
+export type LineageEntityType = 'metric' | 'dataset' | 'report';
+export type LineageDirection = 'upstream' | 'downstream' | 'both';
+export type LineageEdgeType = 'depends_on' | 'derives_from' | 'contains';
+export type LineagePriority = 'core' | 'internal' | 'test';
+
 export interface MetricDefinition {
   id: number;
   name: string;
@@ -5,7 +10,7 @@ export interface MetricDefinition {
   description: string;
   formula: string;
   owner: string;
-  priority: 'core' | 'internal' | 'test';
+  priority: LineagePriority;
   createdAt: string;
   updatedAt: string;
 }
@@ -36,7 +41,7 @@ export interface DashboardReport {
   name: string;
   businessDomain: string;
   owner: string;
-  priority: 'core' | 'internal' | 'test';
+  priority: LineagePriority;
   status: 'active' | 'archived' | 'draft';
   createdAt: string;
   updatedAt: string;
@@ -44,19 +49,53 @@ export interface DashboardReport {
 
 export interface LineageEdge {
   id: number;
-  sourceType: 'metric' | 'dataset' | 'report';
+  sourceType: LineageEntityType;
   sourceId: number;
-  targetType: 'metric' | 'dataset' | 'report';
+  targetType: LineageEntityType;
   targetId: number;
-  edgeType: 'depends_on' | 'derives_from' | 'contains';
+  edgeType: LineageEdgeType;
   depth: number;
   createdAt: string;
+}
+
+export interface LineageGraphNode {
+  id: number;
+  type: LineageEntityType;
+  name: string;
+  depth: number;
+  owner: string;
+  priority?: LineagePriority;
+}
+
+export interface LineageGraphEdge {
+  sourceType: LineageEntityType;
+  sourceId: number;
+  targetType: LineageEntityType;
+  targetId: number;
+  edgeType: LineageEdgeType;
+}
+
+export interface LineageTraversalEntry {
+  key: string;
+  depth: number;
+  path: string;
+}
+
+export interface LineageGraphResult {
+  nodes: LineageGraphNode[];
+  edges: LineageGraphEdge[];
+  startNode: LineageGraphNode;
+  direction: LineageDirection;
+  maxDepth: number | null;
+  truncated: boolean;
+  cycleDetected: boolean;
+  data: LineageTraversalEntry[];
 }
 
 export interface ChangeRequest {
   id: number;
   changeType: 'metric_update' | 'field_rename' | 'field_delete' | 'formula_change';
-  targetType: 'metric' | 'dataset' | 'report';
+  targetType: LineageEntityType;
   targetId: number;
   description: string;
   requester: string;
@@ -69,7 +108,7 @@ export interface ChangeRequest {
 export interface OwnerConfirmation {
   id: number;
   changeRequestId: number;
-  ownerType: 'metric' | 'dataset' | 'report';
+  ownerType: LineageEntityType;
   ownerId: number;
   ownerName: string;
   confirmed: boolean;
@@ -81,7 +120,7 @@ export interface OwnerConfirmation {
 export interface ImpactResult {
   id: number;
   changeRequestId: number;
-  affectedType: 'metric' | 'dataset' | 'report';
+  affectedType: LineageEntityType;
   affectedId: number;
   affectedName: string;
   impactDepth: number;

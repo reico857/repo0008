@@ -1,6 +1,6 @@
 import { FastifyReply, FastifyRequest } from 'fastify';
 import { LineageService } from '../services/lineage.service';
-import { CreateLineageEdgeRequestSchema } from '../schemas/lineage.schema';
+import { CreateLineageEdgeRequestSchema, LineageGraphResponseSchema, LineageQuerySchema } from '../schemas/lineage.schema';
 
 export class LineageController {
   private service = new LineageService();
@@ -51,11 +51,38 @@ export class LineageController {
     return reply.send({ data: edges });
   }
 
-  async getImpactGraph(request: FastifyRequest<{ Params: { type: string; id: string } }>, reply: FastifyReply) {
-    const type = request.params.type;
-    const id = Number(request.params.id);
-    const graph = this.service.getImpactGraph(type, id);
-    const entries = Array.from(graph.entries()).map(([key, value]) => ({ key, ...value }));
-    return reply.send({ data: entries });
+  async getImpactGraph(
+    request: FastifyRequest<{ Params: { type: string; id: string }; Querystring: { direction?: string; maxDepth?: string } }>,
+    reply: FastifyReply,
+  ) {
+    const parsed = LineageQuerySchema.safeParse({
+      type: request.params.type,
+      id: request.params.id,
+      direction: request.query.direction,
+      maxDepth: request.query.maxDepth,
+    });
+
+    if (!parsed.success) {
+      return reply.status(400).send({ error: 'Invalid lineage graph query', details: parsed.error.format() });
+    }
+
+    const graph = this.service.getImpactGraph(parsed.data.type, parsed.data.id, {
+      direction: parsed.data.direction,
+      maxDepth: parsed.data.maxDepth,
+    });
+
+    const response = {
+      data: graph.data,
+      nodes: graph.nodes,
+      edges: graph.edges,
+      startNode: graph.startNode,
+      direction: graph.direction,
+      maxDepth: graph.maxDepth,
+      truncated: graph.truncated,
+      cycleDetected: graph.cycleDetected,
+    };
+
+    const validatedResponse = LineageGraphResponseSchema.parse(response);
+    return reply.send(validatedResponse);
   }
 }

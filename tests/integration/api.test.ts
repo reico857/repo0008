@@ -4,6 +4,7 @@ import { registerRoutes } from '../../src/routes';
 import { getDb, resetDb, closeDb } from '../../src/db/connection';
 import { runMigrations } from '../../src/db/migrations';
 import { seedDatabase } from '../../src/seed';
+import { LineageGraphResponseSchema } from '../../src/schemas/lineage.schema';
 
 let app: ReturnType<typeof Fastify>;
 
@@ -74,6 +75,37 @@ describe('API Integration Tests', () => {
     expect(res.statusCode).toBe(200);
     const body = JSON.parse(res.body);
     expect(body.data.length).toBeGreaterThanOrEqual(30);
+  });
+
+  it('GET /lineage/graph defaults to downstream graph and preserves legacy data field', async () => {
+    const res = await app.inject({ method: 'GET', url: '/lineage/graph/dataset/3' });
+    expect(res.statusCode).toBe(200);
+
+    const body = LineageGraphResponseSchema.parse(JSON.parse(res.body));
+    expect(body.direction).toBe('downstream');
+    expect(Array.isArray(body.data)).toBe(true);
+    expect(body.startNode).toMatchObject({ type: 'dataset', id: 3, name: 'orders.order_amount', owner: 'zhangsan', depth: 0 });
+    expect(body.nodes.some(node => node.type === 'metric' && node.name === 'GMV')).toBe(true);
+    expect(body.edges.some(edge => edge.sourceType === 'dataset' && edge.sourceId === 3)).toBe(true);
+  });
+
+  it('GET /lineage/graph supports upstream and maxDepth for frontend graph consumption', async () => {
+    const res = await app.inject({ method: 'GET', url: '/lineage/graph/report/5?direction=upstream&maxDepth=2' });
+    expect(res.statusCode).toBe(200);
+
+    const body = LineageGraphResponseSchema.parse(JSON.parse(res.body));
+    expect(body.direction).toBe('upstream');
+    expect(body.maxDepth).toBe(2);
+    expect(body.truncated).toBe(true);
+    expect(body.startNode).toMatchObject({ type: 'report', id: 5, name: '运营活动效果分析', owner: 'zhangsan', priority: 'internal', depth: 0 });
+    expect(body.nodes.some(node => node.type === 'metric' && node.name === 'GMV')).toBe(true);
+    expect(body.nodes.some(node => node.type === 'dataset' && node.name === 'orders.order_amount')).toBe(true);
+    expect(body.edges.some(edge => edge.sourceType === 'metric' && edge.targetType === 'report' && edge.targetId === 5)).toBe(true);
+  });
+
+  it('GET /lineage/graph rejects invalid query parameters', async () => {
+    const res = await app.inject({ method: 'GET', url: '/lineage/graph/dataset/3?direction=sideways' });
+    expect(res.statusCode).toBe(400);
   });
 
   it('POST /changes creates a change request', async () => {
