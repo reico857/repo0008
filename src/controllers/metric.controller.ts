@@ -1,51 +1,57 @@
 import { FastifyReply, FastifyRequest } from 'fastify';
 import { MetricService } from '../services/metric.service';
 import { CreateMetricRequestSchema, UpdateMetricRequestSchema } from '../schemas/metric.schema';
+import {
+  sendSuccess,
+  sendError,
+  validateRequest,
+  NotFoundError,
+} from '../utils/controller';
 
 export class MetricController {
   private service = new MetricService();
 
-  async listMetrics(request: FastifyRequest, reply: FastifyReply) {
+  async listMetrics(_request: FastifyRequest, reply: FastifyReply) {
     const metrics = this.service.listMetrics();
-    return reply.send({ data: metrics });
+    return sendSuccess(reply, metrics);
   }
 
   async getMetric(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
     const id = Number(request.params.id);
     const metric = this.service.getMetric(id);
     if (!metric) {
-      return reply.status(404).send({ error: 'Metric not found' });
+      return sendError(reply, new NotFoundError('Metric not found'));
     }
-    return reply.send({ data: metric });
+    return sendSuccess(reply, metric);
   }
 
   async createMetric(request: FastifyRequest<{ Body: unknown }>, reply: FastifyReply) {
-    const parsed = CreateMetricRequestSchema.safeParse(request.body);
-    if (!parsed.success) {
-      return reply.status(400).send({ error: 'Invalid request body', details: parsed.error.format() });
+    const validation = validateRequest(CreateMetricRequestSchema, request.body);
+    if (!validation.success) {
+      return sendError(reply, new Error('Invalid request body'));
     }
-    const metric = this.service.createMetric(parsed.data);
-    return reply.status(201).send({ data: metric });
+    const metric = this.service.createMetric(validation.data);
+    return sendSuccess(reply, metric, 201);
   }
 
   async updateMetric(request: FastifyRequest<{ Params: { id: string }; Body: unknown }>, reply: FastifyReply) {
     const id = Number(request.params.id);
-    const parsed = UpdateMetricRequestSchema.safeParse(request.body);
-    if (!parsed.success) {
-      return reply.status(400).send({ error: 'Invalid request body', details: parsed.error.format() });
+    const validation = validateRequest(UpdateMetricRequestSchema, request.body);
+    if (!validation.success) {
+      return sendError(reply, new Error('Invalid request body'));
     }
-    const metric = this.service.updateMetric(id, parsed.data);
+    const metric = this.service.updateMetric(id, validation.data);
     if (!metric) {
-      return reply.status(404).send({ error: 'Metric not found' });
+      return sendError(reply, new NotFoundError('Metric not found'));
     }
-    return reply.send({ data: metric });
+    return sendSuccess(reply, metric);
   }
 
   async deleteMetric(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
     const id = Number(request.params.id);
     const success = this.service.deleteMetric(id);
     if (!success) {
-      return reply.status(404).send({ error: 'Metric not found' });
+      return sendError(reply, new NotFoundError('Metric not found'));
     }
     return reply.status(204).send();
   }
@@ -53,20 +59,25 @@ export class MetricController {
   async listVersions(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
     const id = Number(request.params.id);
     const versions = this.service.getVersions(id);
-    return reply.send({ data: versions });
+    return sendSuccess(reply, versions);
   }
 
   async createVersion(request: FastifyRequest<{ Params: { id: string }; Body: unknown }>, reply: FastifyReply) {
     const id = Number(request.params.id);
     const body = request.body as Record<string, unknown>;
     if (!body.version || !body.formula) {
-      return reply.status(400).send({ error: 'version and formula are required' });
+      return sendError(reply, new Error('version and formula are required'));
     }
     try {
-      const version = this.service.createVersion(id, String(body.version), String(body.formula), String(body.changeLog || ''));
-      return reply.status(201).send({ data: version });
+      const version = this.service.createVersion(
+        id,
+        String(body.version),
+        String(body.formula),
+        String(body.changeLog || '')
+      );
+      return sendSuccess(reply, version, 201);
     } catch (err) {
-      return reply.status(404).send({ error: String(err) });
+      return sendError(reply, new NotFoundError(String(err)));
     }
   }
 }
