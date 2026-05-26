@@ -1,23 +1,28 @@
 import { getDb } from '../db/connection';
 import { DatasetField } from '../types';
+import { keysToCamelCase } from '../utils/transform';
 
 export class DatasetRepository {
   private db = getDb();
 
   findAll(): DatasetField[] {
-    return this.db.prepare('SELECT * FROM dataset_field ORDER BY id DESC').all() as DatasetField[];
+    const rows = this.db.prepare('SELECT * FROM dataset_field ORDER BY id DESC').all();
+    return keysToCamelCase<DatasetField[]>(rows);
   }
 
   findById(id: number): DatasetField | undefined {
-    return this.db.prepare('SELECT * FROM dataset_field WHERE id = ?').get(id) as DatasetField | undefined;
+    const row = this.db.prepare('SELECT * FROM dataset_field WHERE id = ?').get(id);
+    return row ? keysToCamelCase<DatasetField>(row) : undefined;
   }
 
   findByDatasetName(datasetName: string): DatasetField[] {
-    return this.db.prepare('SELECT * FROM dataset_field WHERE dataset_name = ?').all(datasetName) as DatasetField[];
+    const rows = this.db.prepare('SELECT * FROM dataset_field WHERE dataset_name = ?').all(datasetName);
+    return keysToCamelCase<DatasetField[]>(rows);
   }
 
   findByOwner(owner: string): DatasetField[] {
-    return this.db.prepare('SELECT * FROM dataset_field WHERE owner = ?').all(owner) as DatasetField[];
+    const rows = this.db.prepare('SELECT * FROM dataset_field WHERE owner = ?').all(owner);
+    return keysToCamelCase<DatasetField[]>(rows);
   }
 
   create(data: Omit<DatasetField, 'id' | 'createdAt' | 'updatedAt'>): DatasetField {

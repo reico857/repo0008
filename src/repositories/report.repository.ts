@@ -1,23 +1,28 @@
 import { getDb } from '../db/connection';
 import { DashboardReport } from '../types';
+import { keysToCamelCase } from '../utils/transform';
 
 export class ReportRepository {
   private db = getDb();
 
   findAll(): DashboardReport[] {
-    return this.db.prepare('SELECT * FROM dashboard_report ORDER BY id DESC').all() as DashboardReport[];
+    const rows = this.db.prepare('SELECT * FROM dashboard_report ORDER BY id DESC').all();
+    return keysToCamelCase<DashboardReport[]>(rows);
   }
 
   findById(id: number): DashboardReport | undefined {
-    return this.db.prepare('SELECT * FROM dashboard_report WHERE id = ?').get(id) as DashboardReport | undefined;
-  }
-
-  findByOwner(owner: string): DashboardReport[] {
-    return this.db.prepare('SELECT * FROM dashboard_report WHERE owner = ?').all(owner) as DashboardReport[];
+    const row = this.db.prepare('SELECT * FROM dashboard_report WHERE id = ?').get(id);
+    return row ? keysToCamelCase<DashboardReport>(row) : undefined;
   }
 
   findByDomain(domain: string): DashboardReport[] {
-    return this.db.prepare('SELECT * FROM dashboard_report WHERE business_domain = ?').all(domain) as DashboardReport[];
+    const rows = this.db.prepare('SELECT * FROM dashboard_report WHERE business_domain = ?').all(domain);
+    return keysToCamelCase<DashboardReport[]>(rows);
+  }
+
+  findByOwner(owner: string): DashboardReport[] {
+    const rows = this.db.prepare('SELECT * FROM dashboard_report WHERE owner = ?').all(owner);
+    return keysToCamelCase<DashboardReport[]>(rows);
   }
 
   create(data: Omit<DashboardReport, 'id' | 'createdAt' | 'updatedAt'>): DashboardReport {

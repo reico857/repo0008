@@ -1,23 +1,28 @@
 import { getDb } from '../db/connection';
 import { MetricDefinition, MetricVersion } from '../types';
+import { keysToCamelCase } from '../utils/transform';
 
 export class MetricRepository {
   private db = getDb();
 
   findAll(): MetricDefinition[] {
-    return this.db.prepare('SELECT * FROM metric_definition ORDER BY id DESC').all() as MetricDefinition[];
+    const rows = this.db.prepare('SELECT * FROM metric_definition ORDER BY id DESC').all();
+    return keysToCamelCase<MetricDefinition[]>(rows);
   }
 
   findById(id: number): MetricDefinition | undefined {
-    return this.db.prepare('SELECT * FROM metric_definition WHERE id = ?').get(id) as MetricDefinition | undefined;
-  }
-
-  findByOwner(owner: string): MetricDefinition[] {
-    return this.db.prepare('SELECT * FROM metric_definition WHERE owner = ?').all(owner) as MetricDefinition[];
+    const row = this.db.prepare('SELECT * FROM metric_definition WHERE id = ?').get(id);
+    return row ? keysToCamelCase<MetricDefinition>(row) : undefined;
   }
 
   findByDomain(domain: string): MetricDefinition[] {
-    return this.db.prepare('SELECT * FROM metric_definition WHERE business_domain = ?').all(domain) as MetricDefinition[];
+    const rows = this.db.prepare('SELECT * FROM metric_definition WHERE business_domain = ?').all(domain);
+    return keysToCamelCase<MetricDefinition[]>(rows);
+  }
+
+  findByOwner(owner: string): MetricDefinition[] {
+    const rows = this.db.prepare('SELECT * FROM metric_definition WHERE owner = ?').all(owner);
+    return keysToCamelCase<MetricDefinition[]>(rows);
   }
 
   create(data: Omit<MetricDefinition, 'id' | 'createdAt' | 'updatedAt'>): MetricDefinition {
