@@ -1,25 +1,20 @@
-import { getDb } from '../db/connection';
+import { BaseRepository } from './base.repository';
 import { OwnerConfirmation } from '../types';
+import { mapToCamelCase } from '../utils/mapper';
 
-export class ConfirmationRepository {
-  private db = getDb();
-
-  findAll(): OwnerConfirmation[] {
-    return this.db.prepare('SELECT * FROM owner_confirmation ORDER BY id DESC').all() as OwnerConfirmation[];
-  }
-
-  findById(id: number): OwnerConfirmation | undefined {
-    return this.db.prepare('SELECT * FROM owner_confirmation WHERE id = ?').get(id) as OwnerConfirmation | undefined;
-  }
+export class ConfirmationRepository extends BaseRepository<OwnerConfirmation> {
+  protected tableName = 'owner_confirmation';
 
   findByChangeRequestId(changeRequestId: number): OwnerConfirmation[] {
-    return this.db.prepare('SELECT * FROM owner_confirmation WHERE change_request_id = ?').all(changeRequestId) as OwnerConfirmation[];
+    const rows = this.db.prepare('SELECT * FROM owner_confirmation WHERE change_request_id = ?').all(changeRequestId);
+    return mapToCamelCase<OwnerConfirmation[]>(rows);
   }
 
   findByChangeRequestAndOwner(changeRequestId: number, ownerType: string, ownerId: number): OwnerConfirmation | undefined {
-    return this.db.prepare(
+    const row = this.db.prepare(
       'SELECT * FROM owner_confirmation WHERE change_request_id = ? AND owner_type = ? AND owner_id = ?'
-    ).get(changeRequestId, ownerType, ownerId) as OwnerConfirmation | undefined;
+    ).get(changeRequestId, ownerType, ownerId);
+    return row ? mapToCamelCase<OwnerConfirmation>(row) : undefined;
   }
 
   create(data: Omit<OwnerConfirmation, 'id' | 'createdAt' | 'confirmedAt'>): OwnerConfirmation {
@@ -31,6 +26,19 @@ export class ConfirmationRepository {
   }
 
   update(id: number, data: Partial<Pick<OwnerConfirmation, 'confirmed' | 'comment'>>): OwnerConfirmation | undefined {
+    return this.buildUpdateQuery(id, data);
+  }
+
+  deleteByChangeRequestId(changeRequestId: number): boolean {
+    const result = this.db.prepare('DELETE FROM owner_confirmation WHERE change_request_id = ?').run(changeRequestId);
+    return result.changes > 0;
+  }
+
+  protected hasUpdatedAtColumn(): boolean {
+    return false; // OwnerConfirmation has confirmedAt, not updatedAt
+  }
+
+  protected override buildUpdateQuery(id: number, data: Partial<Pick<OwnerConfirmation, 'confirmed' | 'comment'>>): OwnerConfirmation | undefined {
     const sets: string[] = [];
     const values: unknown[] = [];
     if (data.confirmed !== undefined) {
@@ -45,15 +53,5 @@ export class ConfirmationRepository {
     values.push(id);
     this.db.prepare(`UPDATE owner_confirmation SET ${sets.join(', ')} WHERE id = ?`).run(...values);
     return this.findById(id);
-  }
-
-  delete(id: number): boolean {
-    const result = this.db.prepare('DELETE FROM owner_confirmation WHERE id = ?').run(id);
-    return result.changes > 0;
-  }
-
-  deleteByChangeRequestId(changeRequestId: number): boolean {
-    const result = this.db.prepare('DELETE FROM owner_confirmation WHERE change_request_id = ?').run(changeRequestId);
-    return result.changes > 0;
   }
 }

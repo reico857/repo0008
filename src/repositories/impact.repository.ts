@@ -1,19 +1,13 @@
-import { getDb } from '../db/connection';
+import { BaseRepository } from './base.repository';
 import { ImpactResult } from '../types';
+import { mapToCamelCase } from '../utils/mapper';
 
-export class ImpactRepository {
-  private db = getDb();
-
-  findAll(): ImpactResult[] {
-    return this.db.prepare('SELECT * FROM impact_result ORDER BY id DESC').all() as ImpactResult[];
-  }
-
-  findById(id: number): ImpactResult | undefined {
-    return this.db.prepare('SELECT * FROM impact_result WHERE id = ?').get(id) as ImpactResult | undefined;
-  }
+export class ImpactRepository extends BaseRepository<ImpactResult> {
+  protected tableName = 'impact_result';
 
   findByChangeRequestId(changeRequestId: number): ImpactResult[] {
-    return this.db.prepare('SELECT * FROM impact_result WHERE change_request_id = ? ORDER BY impact_depth DESC, risk_score DESC').all(changeRequestId) as ImpactResult[];
+    const rows = this.db.prepare('SELECT * FROM impact_result WHERE change_request_id = ? ORDER BY impact_depth DESC, risk_score DESC').all(changeRequestId);
+    return mapToCamelCase<ImpactResult[]>(rows);
   }
 
   create(data: Omit<ImpactResult, 'id' | 'createdAt'>): ImpactResult {

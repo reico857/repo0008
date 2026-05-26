@@ -1,56 +1,57 @@
 import { FastifyReply, FastifyRequest } from 'fastify';
 import { ReportService } from '../services/report.service';
 import { CreateReportRequestSchema, UpdateReportRequestSchema } from '../schemas/report.schema';
+import { sendSuccess, sendError, validateBody, parseId } from '../utils/api';
 
 export class ReportController {
   private service = new ReportService();
 
   async listReports(request: FastifyRequest, reply: FastifyReply) {
     const reports = this.service.listReports();
-    return reply.send({ data: reports });
+    return sendSuccess(reply, reports);
   }
 
   async getReport(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
-    const id = Number(request.params.id);
+    const id = parseId(request.params);
+    if (!id) return sendError(reply, 'Invalid ID format', 400);
+
     const report = this.service.getReport(id);
-    if (!report) {
-      return reply.status(404).send({ error: 'Report not found' });
-    }
-    return reply.send({ data: report });
+    if (!report) return sendError(reply, 'Report not found', 404);
+    
+    return sendSuccess(reply, report);
   }
 
   async createReport(request: FastifyRequest<{ Body: unknown }>, reply: FastifyReply) {
-    const parsed = CreateReportRequestSchema.safeParse(request.body);
-    if (!parsed.success) {
-      return reply.status(400).send({ error: 'Invalid request body', details: parsed.error.format() });
-    }
-    const data = parsed.data;
+    const data = validateBody(reply, CreateReportRequestSchema, request.body);
+    if (!data) return;
+
     const report = this.service.createReport({
       ...data,
       status: data.status || 'active',
     } as any);
-    return reply.status(201).send({ data: report });
+    return sendSuccess(reply, report, 201);
   }
 
   async updateReport(request: FastifyRequest<{ Params: { id: string }; Body: unknown }>, reply: FastifyReply) {
-    const id = Number(request.params.id);
-    const parsed = UpdateReportRequestSchema.safeParse(request.body);
-    if (!parsed.success) {
-      return reply.status(400).send({ error: 'Invalid request body', details: parsed.error.format() });
-    }
-    const report = this.service.updateReport(id, parsed.data);
-    if (!report) {
-      return reply.status(404).send({ error: 'Report not found' });
-    }
-    return reply.send({ data: report });
+    const id = parseId(request.params);
+    if (!id) return sendError(reply, 'Invalid ID format', 400);
+
+    const data = validateBody(reply, UpdateReportRequestSchema, request.body);
+    if (!data) return;
+
+    const report = this.service.updateReport(id, data);
+    if (!report) return sendError(reply, 'Report not found', 404);
+    
+    return sendSuccess(reply, report);
   }
 
   async deleteReport(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
-    const id = Number(request.params.id);
+    const id = parseId(request.params);
+    if (!id) return sendError(reply, 'Invalid ID format', 400);
+
     const success = this.service.deleteReport(id);
-    if (!success) {
-      return reply.status(404).send({ error: 'Report not found' });
-    }
+    if (!success) return sendError(reply, 'Report not found', 404);
+    
     return reply.status(204).send();
   }
 }

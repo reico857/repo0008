@@ -1,29 +1,25 @@
-import { getDb } from '../db/connection';
+import { BaseRepository } from './base.repository';
 import { LineageEdge } from '../types';
+import { mapToCamelCase } from '../utils/mapper';
 
-export class LineageRepository {
-  private db = getDb();
-
-  findAll(): LineageEdge[] {
-    return this.db.prepare('SELECT * FROM lineage_edge ORDER BY id DESC').all() as LineageEdge[];
-  }
-
-  findById(id: number): LineageEdge | undefined {
-    return this.db.prepare('SELECT * FROM lineage_edge WHERE id = ?').get(id) as LineageEdge | undefined;
-  }
+export class LineageRepository extends BaseRepository<LineageEdge> {
+  protected tableName = 'lineage_edge';
 
   findBySource(sourceType: string, sourceId: number): LineageEdge[] {
-    return this.db.prepare('SELECT * FROM lineage_edge WHERE source_type = ? AND source_id = ?').all(sourceType, sourceId) as LineageEdge[];
+    const rows = this.db.prepare('SELECT * FROM lineage_edge WHERE source_type = ? AND source_id = ?').all(sourceType, sourceId);
+    return mapToCamelCase<LineageEdge[]>(rows);
   }
 
   findByTarget(targetType: string, targetId: number): LineageEdge[] {
-    return this.db.prepare('SELECT * FROM lineage_edge WHERE target_type = ? AND target_id = ?').all(targetType, targetId) as LineageEdge[];
+    const rows = this.db.prepare('SELECT * FROM lineage_edge WHERE target_type = ? AND target_id = ?').all(targetType, targetId);
+    return mapToCamelCase<LineageEdge[]>(rows);
   }
 
   findBySourceOrTarget(type: string, id: number): LineageEdge[] {
-    return this.db.prepare(
+    const rows = this.db.prepare(
       'SELECT * FROM lineage_edge WHERE (source_type = ? AND source_id = ?) OR (target_type = ? AND target_id = ?)'
-    ).all(type, id, type, id) as LineageEdge[];
+    ).all(type, id, type, id);
+    return mapToCamelCase<LineageEdge[]>(rows);
   }
 
   create(data: Omit<LineageEdge, 'id' | 'createdAt'>): LineageEdge {
@@ -32,11 +28,6 @@ export class LineageRepository {
     );
     const result = stmt.run(data.sourceType, data.sourceId, data.targetType, data.targetId, data.edgeType, data.depth);
     return this.findById(Number(result.lastInsertRowid))!;
-  }
-
-  delete(id: number): boolean {
-    const result = this.db.prepare('DELETE FROM lineage_edge WHERE id = ?').run(id);
-    return result.changes > 0;
   }
 
   deleteBySourceTarget(sourceType: string, sourceId: number, targetType: string, targetId: number): boolean {

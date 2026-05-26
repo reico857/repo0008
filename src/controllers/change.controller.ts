@@ -1,52 +1,54 @@
 import { FastifyReply, FastifyRequest } from 'fastify';
 import { ChangeService } from '../services/change.service';
 import { CreateChangeRequestSchema, UpdateChangeRequestSchema } from '../schemas/change.schema';
+import { sendSuccess, sendError, validateBody, parseId } from '../utils/api';
 
 export class ChangeController {
   private service = new ChangeService();
 
   async listChanges(request: FastifyRequest, reply: FastifyReply) {
     const changes = this.service.listChanges();
-    return reply.send({ data: changes });
+    return sendSuccess(reply, changes);
   }
 
   async getChange(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
-    const id = Number(request.params.id);
+    const id = parseId(request.params);
+    if (!id) return sendError(reply, 'Invalid ID format', 400);
+
     const change = this.service.getChange(id);
-    if (!change) {
-      return reply.status(404).send({ error: 'Change request not found' });
-    }
-    return reply.send({ data: change });
+    if (!change) return sendError(reply, 'Change request not found', 404);
+    
+    return sendSuccess(reply, change);
   }
 
   async createChange(request: FastifyRequest<{ Body: unknown }>, reply: FastifyReply) {
-    const parsed = CreateChangeRequestSchema.safeParse(request.body);
-    if (!parsed.success) {
-      return reply.status(400).send({ error: 'Invalid request body', details: parsed.error.format() });
-    }
-    const change = this.service.createChange(parsed.data);
-    return reply.status(201).send({ data: change });
+    const data = validateBody(reply, CreateChangeRequestSchema, request.body);
+    if (!data) return;
+
+    const change = this.service.createChange(data);
+    return sendSuccess(reply, change, 201);
   }
 
   async updateChange(request: FastifyRequest<{ Params: { id: string }; Body: unknown }>, reply: FastifyReply) {
-    const id = Number(request.params.id);
-    const parsed = UpdateChangeRequestSchema.safeParse(request.body);
-    if (!parsed.success) {
-      return reply.status(400).send({ error: 'Invalid request body', details: parsed.error.format() });
-    }
-    const change = this.service.updateChange(id, parsed.data);
-    if (!change) {
-      return reply.status(404).send({ error: 'Change request not found' });
-    }
-    return reply.send({ data: change });
+    const id = parseId(request.params);
+    if (!id) return sendError(reply, 'Invalid ID format', 400);
+
+    const data = validateBody(reply, UpdateChangeRequestSchema, request.body);
+    if (!data) return;
+
+    const change = this.service.updateChange(id, data);
+    if (!change) return sendError(reply, 'Change request not found', 404);
+    
+    return sendSuccess(reply, change);
   }
 
   async deleteChange(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
-    const id = Number(request.params.id);
+    const id = parseId(request.params);
+    if (!id) return sendError(reply, 'Invalid ID format', 400);
+
     const success = this.service.deleteChange(id);
-    if (!success) {
-      return reply.status(404).send({ error: 'Change request not found' });
-    }
+    if (!success) return sendError(reply, 'Change request not found', 404);
+    
     return reply.status(204).send();
   }
 }

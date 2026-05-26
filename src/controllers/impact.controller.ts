@@ -1,36 +1,40 @@
 import { FastifyReply, FastifyRequest } from 'fastify';
 import { ImpactService } from '../services/impact.service';
 import { ImpactScanRequestSchema } from '../schemas/change.schema';
+import { sendSuccess, sendError, validateBody } from '../utils/api';
 
 export class ImpactController {
   private service = new ImpactService();
 
   async scanImpact(request: FastifyRequest<{ Body: unknown }>, reply: FastifyReply) {
-    const parsed = ImpactScanRequestSchema.safeParse(request.body);
-    if (!parsed.success) {
-      return reply.status(400).send({ error: 'Invalid request body', details: parsed.error.format() });
-    }
+    const data = validateBody(reply, ImpactScanRequestSchema, request.body);
+    if (!data) return;
+
     try {
-      const result = await this.service.scanImpact(parsed.data.changeRequestId, parsed.data.maxDepth);
-      return reply.send({ data: result });
+      const result = await this.service.scanImpact(data.changeRequestId, data.maxDepth);
+      return sendSuccess(reply, result);
     } catch (err) {
-      return reply.status(404).send({ error: String(err) });
+      return sendError(reply, String(err), 404);
     }
   }
 
   async getImpactResults(request: FastifyRequest<{ Params: { changeId: string } }>, reply: FastifyReply) {
     const changeRequestId = Number(request.params.changeId);
+    if (isNaN(changeRequestId)) return sendError(reply, 'Invalid ID format', 400);
+
     const results = this.service.getImpactResults(changeRequestId);
-    return reply.send({ data: results });
+    return sendSuccess(reply, results);
   }
 
   async getRiskScore(request: FastifyRequest<{ Params: { changeId: string } }>, reply: FastifyReply) {
     const changeRequestId = Number(request.params.changeId);
+    if (isNaN(changeRequestId)) return sendError(reply, 'Invalid ID format', 400);
+
     try {
       const result = this.service.getRiskScore(changeRequestId);
-      return reply.send({ data: result });
+      return sendSuccess(reply, result);
     } catch (err) {
-      return reply.status(404).send({ error: String(err) });
+      return sendError(reply, String(err), 404);
     }
   }
 }
