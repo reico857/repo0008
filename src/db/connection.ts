@@ -1,12 +1,13 @@
 import Database from 'better-sqlite3';
-import { config } from '../config';
+import { getConfig } from '../config';
 import { ensureDir } from '../utils/fs';
-import { join, dirname } from 'path';
+import { dirname } from 'path';
 
 let dbInstance: Database.Database | null = null;
 
 export function getDb(): Database.Database {
   if (!dbInstance) {
+    const config = getConfig();
     const dbDir = dirname(config.dbPath);
     ensureDir(dbDir);
     dbInstance = new Database(config.dbPath);
@@ -24,6 +25,7 @@ export function closeDb(): void {
 }
 
 export function resetDb(): Database.Database {
+  const config = getConfig();
   closeDb();
   const fs = require('fs');
   if (fs.existsSync(config.dbPath)) {

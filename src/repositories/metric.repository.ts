@@ -1,23 +1,29 @@
 import { getDb } from '../db/connection';
 import { MetricDefinition, MetricVersion } from '../types';
+import { mapRowToEntity } from '../utils/naming';
 
 export class MetricRepository {
   private db = getDb();
 
   findAll(): MetricDefinition[] {
-    return this.db.prepare('SELECT * FROM metric_definition ORDER BY id DESC').all() as MetricDefinition[];
+    const rows = this.db.prepare('SELECT * FROM metric_definition ORDER BY id DESC').all() as any[];
+    return rows.map(row => mapRowToEntity<MetricDefinition>(row));
   }
 
   findById(id: number): MetricDefinition | undefined {
-    return this.db.prepare('SELECT * FROM metric_definition WHERE id = ?').get(id) as MetricDefinition | undefined;
+    const row = this.db.prepare('SELECT * FROM metric_definition WHERE id = ?').get(id) as any;
+    if (!row) return undefined;
+    return mapRowToEntity<MetricDefinition>(row);
   }
 
   findByOwner(owner: string): MetricDefinition[] {
-    return this.db.prepare('SELECT * FROM metric_definition WHERE owner = ?').all(owner) as MetricDefinition[];
+    const rows = this.db.prepare('SELECT * FROM metric_definition WHERE owner = ?').all(owner) as any[];
+    return rows.map(row => mapRowToEntity<MetricDefinition>(row));
   }
 
   findByDomain(domain: string): MetricDefinition[] {
-    return this.db.prepare('SELECT * FROM metric_definition WHERE business_domain = ?').all(domain) as MetricDefinition[];
+    const rows = this.db.prepare('SELECT * FROM metric_definition WHERE business_domain = ?').all(domain) as any[];
+    return rows.map(row => mapRowToEntity<MetricDefinition>(row));
   }
 
   create(data: Omit<MetricDefinition, 'id' | 'createdAt' | 'updatedAt'>): MetricDefinition {
@@ -54,10 +60,12 @@ export class MetricRepository {
       'INSERT INTO metric_version (metric_id, version, formula, change_log) VALUES (?, ?, ?, ?)'
     );
     const result = stmt.run(data.metricId, data.version, data.formula, data.changeLog);
-    return this.db.prepare('SELECT * FROM metric_version WHERE id = ?').get(Number(result.lastInsertRowid)) as MetricVersion;
+    const row = this.db.prepare('SELECT * FROM metric_version WHERE id = ?').get(Number(result.lastInsertRowid)) as any;
+    return mapRowToEntity<MetricVersion>(row);
   }
 
   findVersionsByMetricId(metricId: number): MetricVersion[] {
-    return this.db.prepare('SELECT * FROM metric_version WHERE metric_id = ? ORDER BY id DESC').all(metricId) as MetricVersion[];
+    const rows = this.db.prepare('SELECT * FROM metric_version WHERE metric_id = ? ORDER BY id DESC').all(metricId) as any[];
+    return rows.map(row => mapRowToEntity<MetricVersion>(row));
   }
 }

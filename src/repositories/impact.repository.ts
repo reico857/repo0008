@@ -1,19 +1,24 @@
 import { getDb } from '../db/connection';
 import { ImpactResult } from '../types';
+import { mapRowToEntity } from '../utils/naming';
 
 export class ImpactRepository {
   private db = getDb();
 
   findAll(): ImpactResult[] {
-    return this.db.prepare('SELECT * FROM impact_result ORDER BY id DESC').all() as ImpactResult[];
+    const rows = this.db.prepare('SELECT * FROM impact_result ORDER BY id DESC').all() as any[];
+    return rows.map(row => mapRowToEntity<ImpactResult>(row));
   }
 
   findById(id: number): ImpactResult | undefined {
-    return this.db.prepare('SELECT * FROM impact_result WHERE id = ?').get(id) as ImpactResult | undefined;
+    const row = this.db.prepare('SELECT * FROM impact_result WHERE id = ?').get(id) as any;
+    if (!row) return undefined;
+    return mapRowToEntity<ImpactResult>(row);
   }
 
   findByChangeRequestId(changeRequestId: number): ImpactResult[] {
-    return this.db.prepare('SELECT * FROM impact_result WHERE change_request_id = ? ORDER BY impact_depth DESC, risk_score DESC').all(changeRequestId) as ImpactResult[];
+    const rows = this.db.prepare('SELECT * FROM impact_result WHERE change_request_id = ? ORDER BY impact_depth DESC, risk_score DESC').all(changeRequestId) as any[];
+    return rows.map(row => mapRowToEntity<ImpactResult>(row));
   }
 
   create(data: Omit<ImpactResult, 'id' | 'createdAt'>): ImpactResult {

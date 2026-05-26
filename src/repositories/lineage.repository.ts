@@ -1,29 +1,36 @@
 import { getDb } from '../db/connection';
 import { LineageEdge } from '../types';
+import { mapRowToEntity } from '../utils/naming';
 
 export class LineageRepository {
   private db = getDb();
 
   findAll(): LineageEdge[] {
-    return this.db.prepare('SELECT * FROM lineage_edge ORDER BY id DESC').all() as LineageEdge[];
+    const rows = this.db.prepare('SELECT * FROM lineage_edge ORDER BY id DESC').all() as any[];
+    return rows.map(row => mapRowToEntity<LineageEdge>(row));
   }
 
   findById(id: number): LineageEdge | undefined {
-    return this.db.prepare('SELECT * FROM lineage_edge WHERE id = ?').get(id) as LineageEdge | undefined;
+    const row = this.db.prepare('SELECT * FROM lineage_edge WHERE id = ?').get(id) as any;
+    if (!row) return undefined;
+    return mapRowToEntity<LineageEdge>(row);
   }
 
   findBySource(sourceType: string, sourceId: number): LineageEdge[] {
-    return this.db.prepare('SELECT * FROM lineage_edge WHERE source_type = ? AND source_id = ?').all(sourceType, sourceId) as LineageEdge[];
+    const rows = this.db.prepare('SELECT * FROM lineage_edge WHERE source_type = ? AND source_id = ?').all(sourceType, sourceId) as any[];
+    return rows.map(row => mapRowToEntity<LineageEdge>(row));
   }
 
   findByTarget(targetType: string, targetId: number): LineageEdge[] {
-    return this.db.prepare('SELECT * FROM lineage_edge WHERE target_type = ? AND target_id = ?').all(targetType, targetId) as LineageEdge[];
+    const rows = this.db.prepare('SELECT * FROM lineage_edge WHERE target_type = ? AND target_id = ?').all(targetType, targetId) as any[];
+    return rows.map(row => mapRowToEntity<LineageEdge>(row));
   }
 
   findBySourceOrTarget(type: string, id: number): LineageEdge[] {
-    return this.db.prepare(
+    const rows = this.db.prepare(
       'SELECT * FROM lineage_edge WHERE (source_type = ? AND source_id = ?) OR (target_type = ? AND target_id = ?)'
-    ).all(type, id, type, id) as LineageEdge[];
+    ).all(type, id, type, id) as any[];
+    return rows.map(row => mapRowToEntity<LineageEdge>(row));
   }
 
   create(data: Omit<LineageEdge, 'id' | 'createdAt'>): LineageEdge {

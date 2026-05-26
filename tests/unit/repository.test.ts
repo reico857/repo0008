@@ -54,7 +54,7 @@ describe('Repository Tests', () => {
     expect(created.id).toBeDefined();
 
     const found = repo.findById(created.id);
-    expect((found as any)?.field_name).toBe('f1');
+    expect(found?.fieldName).toBe('f1');
 
     repo.delete(created.id);
     expect(repo.findById(created.id)).toBeUndefined();

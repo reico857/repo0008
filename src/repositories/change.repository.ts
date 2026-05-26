@@ -1,23 +1,29 @@
 import { getDb } from '../db/connection';
 import { ChangeRequest } from '../types';
+import { mapRowToEntity } from '../utils/naming';
 
 export class ChangeRepository {
   private db = getDb();
 
   findAll(): ChangeRequest[] {
-    return this.db.prepare('SELECT * FROM change_request ORDER BY id DESC').all() as ChangeRequest[];
+    const rows = this.db.prepare('SELECT * FROM change_request ORDER BY id DESC').all() as any[];
+    return rows.map(row => mapRowToEntity<ChangeRequest>(row));
   }
 
   findById(id: number): ChangeRequest | undefined {
-    return this.db.prepare('SELECT * FROM change_request WHERE id = ?').get(id) as ChangeRequest | undefined;
+    const row = this.db.prepare('SELECT * FROM change_request WHERE id = ?').get(id) as any;
+    if (!row) return undefined;
+    return mapRowToEntity<ChangeRequest>(row);
   }
 
   findByTarget(targetType: string, targetId: number): ChangeRequest[] {
-    return this.db.prepare('SELECT * FROM change_request WHERE target_type = ? AND target_id = ?').all(targetType, targetId) as ChangeRequest[];
+    const rows = this.db.prepare('SELECT * FROM change_request WHERE target_type = ? AND target_id = ?').all(targetType, targetId) as any[];
+    return rows.map(row => mapRowToEntity<ChangeRequest>(row));
   }
 
   findByRequester(requester: string): ChangeRequest[] {
-    return this.db.prepare('SELECT * FROM change_request WHERE requester = ?').all(requester) as ChangeRequest[];
+    const rows = this.db.prepare('SELECT * FROM change_request WHERE requester = ?').all(requester) as any[];
+    return rows.map(row => mapRowToEntity<ChangeRequest>(row));
   }
 
   create(data: Omit<ChangeRequest, 'id' | 'createdAt' | 'updatedAt' | 'status' | 'riskLevel'>): ChangeRequest {

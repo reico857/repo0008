@@ -1,25 +1,32 @@
 import { getDb } from '../db/connection';
 import { OwnerConfirmation } from '../types';
+import { mapRowToEntity } from '../utils/naming';
 
 export class ConfirmationRepository {
   private db = getDb();
 
   findAll(): OwnerConfirmation[] {
-    return this.db.prepare('SELECT * FROM owner_confirmation ORDER BY id DESC').all() as OwnerConfirmation[];
+    const rows = this.db.prepare('SELECT * FROM owner_confirmation ORDER BY id DESC').all() as any[];
+    return rows.map(row => mapRowToEntity<OwnerConfirmation>(row));
   }
 
   findById(id: number): OwnerConfirmation | undefined {
-    return this.db.prepare('SELECT * FROM owner_confirmation WHERE id = ?').get(id) as OwnerConfirmation | undefined;
+    const row = this.db.prepare('SELECT * FROM owner_confirmation WHERE id = ?').get(id) as any;
+    if (!row) return undefined;
+    return mapRowToEntity<OwnerConfirmation>(row);
   }
 
   findByChangeRequestId(changeRequestId: number): OwnerConfirmation[] {
-    return this.db.prepare('SELECT * FROM owner_confirmation WHERE change_request_id = ?').all(changeRequestId) as OwnerConfirmation[];
+    const rows = this.db.prepare('SELECT * FROM owner_confirmation WHERE change_request_id = ?').all(changeRequestId) as any[];
+    return rows.map(row => mapRowToEntity<OwnerConfirmation>(row));
   }
 
   findByChangeRequestAndOwner(changeRequestId: number, ownerType: string, ownerId: number): OwnerConfirmation | undefined {
-    return this.db.prepare(
+    const row = this.db.prepare(
       'SELECT * FROM owner_confirmation WHERE change_request_id = ? AND owner_type = ? AND owner_id = ?'
-    ).get(changeRequestId, ownerType, ownerId) as OwnerConfirmation | undefined;
+    ).get(changeRequestId, ownerType, ownerId) as any;
+    if (!row) return undefined;
+    return mapRowToEntity<OwnerConfirmation>(row);
   }
 
   create(data: Omit<OwnerConfirmation, 'id' | 'createdAt' | 'confirmedAt'>): OwnerConfirmation {
