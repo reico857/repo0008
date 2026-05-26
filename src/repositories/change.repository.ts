@@ -1,23 +1,39 @@
 import { getDb } from '../db/connection';
 import { ChangeRequest } from '../types';
 
+function mapRowToChangeRequest(row: any): ChangeRequest {
+  return {
+    id: row.id,
+    changeType: row.change_type,
+    targetType: row.target_type,
+    targetId: row.target_id,
+    description: row.description,
+    requester: row.requester,
+    status: row.status,
+    riskLevel: row.risk_level,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
 export class ChangeRepository {
   private db = getDb();
 
   findAll(): ChangeRequest[] {
-    return this.db.prepare('SELECT * FROM change_request ORDER BY id DESC').all() as ChangeRequest[];
+    return this.db.prepare('SELECT * FROM change_request ORDER BY id DESC').all().map(mapRowToChangeRequest);
   }
 
   findById(id: number): ChangeRequest | undefined {
-    return this.db.prepare('SELECT * FROM change_request WHERE id = ?').get(id) as ChangeRequest | undefined;
+    const row = this.db.prepare('SELECT * FROM change_request WHERE id = ?').get(id);
+    return row ? mapRowToChangeRequest(row) : undefined;
   }
 
   findByTarget(targetType: string, targetId: number): ChangeRequest[] {
-    return this.db.prepare('SELECT * FROM change_request WHERE target_type = ? AND target_id = ?').all(targetType, targetId) as ChangeRequest[];
+    return this.db.prepare('SELECT * FROM change_request WHERE target_type = ? AND target_id = ?').all(targetType, targetId).map(mapRowToChangeRequest);
   }
 
   findByRequester(requester: string): ChangeRequest[] {
-    return this.db.prepare('SELECT * FROM change_request WHERE requester = ?').all(requester) as ChangeRequest[];
+    return this.db.prepare('SELECT * FROM change_request WHERE requester = ?').all(requester).map(mapRowToChangeRequest);
   }
 
   create(data: Omit<ChangeRequest, 'id' | 'createdAt' | 'updatedAt' | 'status' | 'riskLevel'>): ChangeRequest {

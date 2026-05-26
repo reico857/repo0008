@@ -1,29 +1,43 @@
 import { getDb } from '../db/connection';
 import { LineageEdge } from '../types';
 
+function mapRowToLineageEdge(row: any): LineageEdge {
+  return {
+    id: row.id,
+    sourceType: row.source_type,
+    sourceId: row.source_id,
+    targetType: row.target_type,
+    targetId: row.target_id,
+    edgeType: row.edge_type,
+    depth: row.depth,
+    createdAt: row.created_at,
+  };
+}
+
 export class LineageRepository {
   private db = getDb();
 
   findAll(): LineageEdge[] {
-    return this.db.prepare('SELECT * FROM lineage_edge ORDER BY id DESC').all() as LineageEdge[];
+    return this.db.prepare('SELECT * FROM lineage_edge ORDER BY id DESC').all().map(mapRowToLineageEdge);
   }
 
   findById(id: number): LineageEdge | undefined {
-    return this.db.prepare('SELECT * FROM lineage_edge WHERE id = ?').get(id) as LineageEdge | undefined;
+    const row = this.db.prepare('SELECT * FROM lineage_edge WHERE id = ?').get(id);
+    return row ? mapRowToLineageEdge(row) : undefined;
   }
 
   findBySource(sourceType: string, sourceId: number): LineageEdge[] {
-    return this.db.prepare('SELECT * FROM lineage_edge WHERE source_type = ? AND source_id = ?').all(sourceType, sourceId) as LineageEdge[];
+    return this.db.prepare('SELECT * FROM lineage_edge WHERE source_type = ? AND source_id = ?').all(sourceType, sourceId).map(mapRowToLineageEdge);
   }
 
   findByTarget(targetType: string, targetId: number): LineageEdge[] {
-    return this.db.prepare('SELECT * FROM lineage_edge WHERE target_type = ? AND target_id = ?').all(targetType, targetId) as LineageEdge[];
+    return this.db.prepare('SELECT * FROM lineage_edge WHERE target_type = ? AND target_id = ?').all(targetType, targetId).map(mapRowToLineageEdge);
   }
 
   findBySourceOrTarget(type: string, id: number): LineageEdge[] {
     return this.db.prepare(
       'SELECT * FROM lineage_edge WHERE (source_type = ? AND source_id = ?) OR (target_type = ? AND target_id = ?)'
-    ).all(type, id, type, id) as LineageEdge[];
+    ).all(type, id, type, id).map(mapRowToLineageEdge);
   }
 
   create(data: Omit<LineageEdge, 'id' | 'createdAt'>): LineageEdge {

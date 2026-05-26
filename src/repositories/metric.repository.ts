@@ -1,23 +1,49 @@
 import { getDb } from '../db/connection';
 import { MetricDefinition, MetricVersion } from '../types';
 
+function mapRowToMetricDefinition(row: any): MetricDefinition {
+  return {
+    id: row.id,
+    name: row.name,
+    businessDomain: row.business_domain,
+    description: row.description,
+    formula: row.formula,
+    owner: row.owner,
+    priority: row.priority,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function mapRowToMetricVersion(row: any): MetricVersion {
+  return {
+    id: row.id,
+    metricId: row.metric_id,
+    version: row.version,
+    formula: row.formula,
+    changeLog: row.change_log,
+    createdAt: row.created_at,
+  };
+}
+
 export class MetricRepository {
   private db = getDb();
 
   findAll(): MetricDefinition[] {
-    return this.db.prepare('SELECT * FROM metric_definition ORDER BY id DESC').all() as MetricDefinition[];
+    return this.db.prepare('SELECT * FROM metric_definition ORDER BY id DESC').all().map(mapRowToMetricDefinition);
   }
 
   findById(id: number): MetricDefinition | undefined {
-    return this.db.prepare('SELECT * FROM metric_definition WHERE id = ?').get(id) as MetricDefinition | undefined;
+    const row = this.db.prepare('SELECT * FROM metric_definition WHERE id = ?').get(id);
+    return row ? mapRowToMetricDefinition(row) : undefined;
   }
 
   findByOwner(owner: string): MetricDefinition[] {
-    return this.db.prepare('SELECT * FROM metric_definition WHERE owner = ?').all(owner) as MetricDefinition[];
+    return this.db.prepare('SELECT * FROM metric_definition WHERE owner = ?').all(owner).map(mapRowToMetricDefinition);
   }
 
   findByDomain(domain: string): MetricDefinition[] {
-    return this.db.prepare('SELECT * FROM metric_definition WHERE business_domain = ?').all(domain) as MetricDefinition[];
+    return this.db.prepare('SELECT * FROM metric_definition WHERE business_domain = ?').all(domain).map(mapRowToMetricDefinition);
   }
 
   create(data: Omit<MetricDefinition, 'id' | 'createdAt' | 'updatedAt'>): MetricDefinition {
@@ -58,6 +84,6 @@ export class MetricRepository {
   }
 
   findVersionsByMetricId(metricId: number): MetricVersion[] {
-    return this.db.prepare('SELECT * FROM metric_version WHERE metric_id = ? ORDER BY id DESC').all(metricId) as MetricVersion[];
+    return this.db.prepare('SELECT * FROM metric_version WHERE metric_id = ? ORDER BY id DESC').all(metricId).map(mapRowToMetricVersion);
   }
 }

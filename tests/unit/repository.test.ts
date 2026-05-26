@@ -6,6 +6,8 @@ import { DatasetRepository } from '../../src/repositories/dataset.repository';
 import { ReportRepository } from '../../src/repositories/report.repository';
 import { LineageRepository } from '../../src/repositories/lineage.repository';
 import { ChangeRepository } from '../../src/repositories/change.repository';
+import { ConfirmationRepository } from '../../src/repositories/confirmation.repository';
+import { ImpactRepository } from '../../src/repositories/impact.repository';
 
 describe('Repository Tests', () => {
   beforeAll(() => {
@@ -18,7 +20,7 @@ describe('Repository Tests', () => {
     closeDb();
   });
 
-  it('MetricRepository CRUD', () => {
+  it('MetricRepository CRUD returns camelCase fields', () => {
     const repo = new MetricRepository();
     const created = repo.create({
       name: '测试指标',
@@ -29,9 +31,12 @@ describe('Repository Tests', () => {
       priority: 'test',
     });
     expect(created.id).toBeDefined();
+    expect(created.businessDomain).toBe('测试');
+    expect(created.name).toBe('测试指标');
 
     const found = repo.findById(created.id);
     expect(found?.name).toBe('测试指标');
+    expect(found?.businessDomain).toBe('测试');
 
     const updated = repo.update(created.id, { name: '更新指标' });
     expect(updated?.name).toBe('更新指标');
@@ -41,7 +46,7 @@ describe('Repository Tests', () => {
     expect(repo.findById(created.id)).toBeUndefined();
   });
 
-  it('DatasetRepository CRUD', () => {
+  it('DatasetRepository CRUD returns camelCase fields', () => {
     const repo = new DatasetRepository();
     const created = repo.create({
       datasetName: 'test_ds',
@@ -52,15 +57,19 @@ describe('Repository Tests', () => {
       isPrimaryKey: false,
     });
     expect(created.id).toBeDefined();
+    expect(created.datasetName).toBe('test_ds');
+    expect(created.fieldName).toBe('f1');
+    expect(created.isPrimaryKey).toBe(false);
 
     const found = repo.findById(created.id);
-    expect((found as any)?.field_name).toBe('f1');
+    expect(found?.fieldName).toBe('f1');
+    expect(found?.datasetName).toBe('test_ds');
 
     repo.delete(created.id);
     expect(repo.findById(created.id)).toBeUndefined();
   });
 
-  it('ReportRepository CRUD', () => {
+  it('ReportRepository CRUD returns camelCase fields', () => {
     const repo = new ReportRepository();
     const created = repo.create({
       name: '测试报表',
@@ -70,15 +79,17 @@ describe('Repository Tests', () => {
       status: 'draft',
     });
     expect(created.id).toBeDefined();
+    expect(created.businessDomain).toBe('测试');
 
     const found = repo.findById(created.id);
     expect(found?.name).toBe('测试报表');
+    expect(found?.businessDomain).toBe('测试');
 
     repo.delete(created.id);
     expect(repo.findById(created.id)).toBeUndefined();
   });
 
-  it('LineageRepository creates and finds edges', () => {
+  it('LineageRepository creates and finds edges with camelCase', () => {
     const repo = new LineageRepository();
     const created = repo.create({
       sourceType: 'metric',
@@ -89,14 +100,24 @@ describe('Repository Tests', () => {
       depth: 1,
     });
     expect(created.id).toBeDefined();
+    expect(created.sourceType).toBe('metric');
+    expect(created.sourceId).toBe(1);
+    expect(created.targetType).toBe('report');
+    expect(created.targetId).toBe(1);
 
     const downstream = repo.findBySource('metric', 1);
     expect(downstream.length).toBeGreaterThanOrEqual(1);
+    expect(downstream[0].sourceType).toBe('metric');
+    expect(downstream[0].targetType).toBe('report');
+
+    const upstream = repo.findByTarget('report', 1);
+    expect(upstream.length).toBeGreaterThanOrEqual(1);
+    expect(upstream[0].targetType).toBe('report');
 
     repo.delete(created.id);
   });
 
-  it('ChangeRepository CRUD', () => {
+  it('ChangeRepository CRUD returns camelCase fields', () => {
     const repo = new ChangeRepository();
     const created = repo.create({
       changeType: 'field_rename',
@@ -106,11 +127,79 @@ describe('Repository Tests', () => {
       requester: 'tester',
     });
     expect(created.id).toBeDefined();
+    expect(created.changeType).toBe('field_rename');
+    expect(created.targetType).toBe('dataset');
+    expect(created.targetId).toBe(1);
     expect(created.status).toBe('pending');
+    expect(created.riskLevel).toBe('medium');
 
     const updated = repo.update(created.id, { status: 'reviewing' });
     expect(updated?.status).toBe('reviewing');
+    expect(updated?.changeType).toBe('field_rename');
+    expect(updated?.targetId).toBe(1);
+
+    const byTarget = repo.findByTarget('dataset', 1);
+    expect(byTarget.length).toBeGreaterThanOrEqual(1);
+    expect(byTarget[0].targetType).toBe('dataset');
+    expect(byTarget[0].targetId).toBe(1);
 
     repo.delete(created.id);
+  });
+
+  it('ConfirmationRepository returns camelCase with boolean confirmed', () => {
+    const repo = new ConfirmationRepository();
+    const created = repo.create({
+      changeRequestId: 1,
+      ownerType: 'metric',
+      ownerId: 1,
+      ownerName: 'tester',
+      confirmed: false,
+      comment: null,
+    });
+    expect(created.id).toBeDefined();
+    expect(created.changeRequestId).toBe(1);
+    expect(created.ownerType).toBe('metric');
+    expect(created.ownerId).toBe(1);
+    expect(created.confirmed).toBe(false);
+    expect(typeof created.confirmed).toBe('boolean');
+
+    const updated = repo.update(created.id, { confirmed: true, comment: 'approved' });
+    expect(updated?.confirmed).toBe(true);
+    expect(updated?.comment).toBe('approved');
+
+    const found = repo.findByChangeRequestId(1);
+    expect(found.length).toBeGreaterThanOrEqual(1);
+    expect(found[0].confirmed).toBe(true);
+
+    repo.delete(created.id);
+  });
+
+  it('ImpactRepository returns camelCase fields', () => {
+    const repo = new ImpactRepository();
+    const created = repo.create({
+      changeRequestId: 1,
+      affectedType: 'metric',
+      affectedId: 1,
+      affectedName: 'GMV',
+      impactDepth: 1,
+      impactPath: 'dataset:3 -> metric:1',
+      riskScore: 45,
+    });
+    expect(created.id).toBeDefined();
+    expect(created.changeRequestId).toBe(1);
+    expect(created.affectedType).toBe('metric');
+    expect(created.affectedId).toBe(1);
+    expect(created.riskScore).toBe(45);
+
+    const found = repo.findByChangeRequestId(1);
+    expect(found.length).toBeGreaterThanOrEqual(1);
+    expect(found[0].affectedType).toBe('metric');
+    expect(found[0].riskScore).toBe(45);
+
+    const stats = repo.getAggregatedStats(1);
+    expect(stats.total).toBeGreaterThanOrEqual(1);
+    expect(stats.metrics).toBeGreaterThanOrEqual(1);
+
+    repo.deleteByChangeRequestId(1);
   });
 });

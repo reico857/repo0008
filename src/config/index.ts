@@ -1,7 +1,21 @@
+function getEnv(key: string, fallback: string): string {
+  return process.env[key] ?? fallback;
+}
+
 export const config = {
-  port: Number(process.env.PORT || 3000),
-  host: process.env.HOST || '0.0.0.0',
-  dbPath: process.env.DB_PATH || './data/lineage.sqlite',
-  env: process.env.NODE_ENV || 'development',
-  logLevel: process.env.LOG_LEVEL || 'info',
-} as const;
+  get port(): number {
+    return Number(getEnv('PORT', '3000'));
+  },
+  get host(): string {
+    return getEnv('HOST', '0.0.0.0');
+  },
+  get dbPath(): string {
+    return getEnv('DB_PATH', './data/lineage.sqlite');
+  },
+  get env(): string {
+    return getEnv('NODE_ENV', 'development');
+  },
+  get logLevel(): string {
+    return getEnv('LOG_LEVEL', 'info');
+  },
+};

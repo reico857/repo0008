@@ -1,23 +1,37 @@
 import { getDb } from '../db/connection';
 import { DashboardReport } from '../types';
 
+function mapRowToDashboardReport(row: any): DashboardReport {
+  return {
+    id: row.id,
+    name: row.name,
+    businessDomain: row.business_domain,
+    owner: row.owner,
+    priority: row.priority,
+    status: row.status,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
 export class ReportRepository {
   private db = getDb();
 
   findAll(): DashboardReport[] {
-    return this.db.prepare('SELECT * FROM dashboard_report ORDER BY id DESC').all() as DashboardReport[];
+    return this.db.prepare('SELECT * FROM dashboard_report ORDER BY id DESC').all().map(mapRowToDashboardReport);
   }
 
   findById(id: number): DashboardReport | undefined {
-    return this.db.prepare('SELECT * FROM dashboard_report WHERE id = ?').get(id) as DashboardReport | undefined;
+    const row = this.db.prepare('SELECT * FROM dashboard_report WHERE id = ?').get(id);
+    return row ? mapRowToDashboardReport(row) : undefined;
   }
 
   findByOwner(owner: string): DashboardReport[] {
-    return this.db.prepare('SELECT * FROM dashboard_report WHERE owner = ?').all(owner) as DashboardReport[];
+    return this.db.prepare('SELECT * FROM dashboard_report WHERE owner = ?').all(owner).map(mapRowToDashboardReport);
   }
 
   findByDomain(domain: string): DashboardReport[] {
-    return this.db.prepare('SELECT * FROM dashboard_report WHERE business_domain = ?').all(domain) as DashboardReport[];
+    return this.db.prepare('SELECT * FROM dashboard_report WHERE business_domain = ?').all(domain).map(mapRowToDashboardReport);
   }
 
   create(data: Omit<DashboardReport, 'id' | 'createdAt' | 'updatedAt'>): DashboardReport {

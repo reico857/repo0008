@@ -1,25 +1,41 @@
 import { getDb } from '../db/connection';
 import { OwnerConfirmation } from '../types';
 
+function mapRowToOwnerConfirmation(row: any): OwnerConfirmation {
+  return {
+    id: row.id,
+    changeRequestId: row.change_request_id,
+    ownerType: row.owner_type,
+    ownerId: row.owner_id,
+    ownerName: row.owner_name,
+    confirmed: Boolean(row.confirmed),
+    confirmedAt: row.confirmed_at,
+    comment: row.comment,
+    createdAt: row.created_at,
+  };
+}
+
 export class ConfirmationRepository {
   private db = getDb();
 
   findAll(): OwnerConfirmation[] {
-    return this.db.prepare('SELECT * FROM owner_confirmation ORDER BY id DESC').all() as OwnerConfirmation[];
+    return this.db.prepare('SELECT * FROM owner_confirmation ORDER BY id DESC').all().map(mapRowToOwnerConfirmation);
   }
 
   findById(id: number): OwnerConfirmation | undefined {
-    return this.db.prepare('SELECT * FROM owner_confirmation WHERE id = ?').get(id) as OwnerConfirmation | undefined;
+    const row = this.db.prepare('SELECT * FROM owner_confirmation WHERE id = ?').get(id);
+    return row ? mapRowToOwnerConfirmation(row) : undefined;
   }
 
   findByChangeRequestId(changeRequestId: number): OwnerConfirmation[] {
-    return this.db.prepare('SELECT * FROM owner_confirmation WHERE change_request_id = ?').all(changeRequestId) as OwnerConfirmation[];
+    return this.db.prepare('SELECT * FROM owner_confirmation WHERE change_request_id = ?').all(changeRequestId).map(mapRowToOwnerConfirmation);
   }
 
   findByChangeRequestAndOwner(changeRequestId: number, ownerType: string, ownerId: number): OwnerConfirmation | undefined {
-    return this.db.prepare(
+    const row = this.db.prepare(
       'SELECT * FROM owner_confirmation WHERE change_request_id = ? AND owner_type = ? AND owner_id = ?'
-    ).get(changeRequestId, ownerType, ownerId) as OwnerConfirmation | undefined;
+    ).get(changeRequestId, ownerType, ownerId);
+    return row ? mapRowToOwnerConfirmation(row) : undefined;
   }
 
   create(data: Omit<OwnerConfirmation, 'id' | 'createdAt' | 'confirmedAt'>): OwnerConfirmation {

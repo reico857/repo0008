@@ -1,19 +1,34 @@
 import { getDb } from '../db/connection';
 import { ImpactResult } from '../types';
 
+function mapRowToImpactResult(row: any): ImpactResult {
+  return {
+    id: row.id,
+    changeRequestId: row.change_request_id,
+    affectedType: row.affected_type,
+    affectedId: row.affected_id,
+    affectedName: row.affected_name,
+    impactDepth: row.impact_depth,
+    impactPath: row.impact_path,
+    riskScore: row.risk_score,
+    createdAt: row.created_at,
+  };
+}
+
 export class ImpactRepository {
   private db = getDb();
 
   findAll(): ImpactResult[] {
-    return this.db.prepare('SELECT * FROM impact_result ORDER BY id DESC').all() as ImpactResult[];
+    return this.db.prepare('SELECT * FROM impact_result ORDER BY id DESC').all().map(mapRowToImpactResult);
   }
 
   findById(id: number): ImpactResult | undefined {
-    return this.db.prepare('SELECT * FROM impact_result WHERE id = ?').get(id) as ImpactResult | undefined;
+    const row = this.db.prepare('SELECT * FROM impact_result WHERE id = ?').get(id);
+    return row ? mapRowToImpactResult(row) : undefined;
   }
 
   findByChangeRequestId(changeRequestId: number): ImpactResult[] {
-    return this.db.prepare('SELECT * FROM impact_result WHERE change_request_id = ? ORDER BY impact_depth DESC, risk_score DESC').all(changeRequestId) as ImpactResult[];
+    return this.db.prepare('SELECT * FROM impact_result WHERE change_request_id = ? ORDER BY impact_depth DESC, risk_score DESC').all(changeRequestId).map(mapRowToImpactResult);
   }
 
   create(data: Omit<ImpactResult, 'id' | 'createdAt'>): ImpactResult {

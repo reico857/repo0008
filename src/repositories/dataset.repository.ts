@@ -1,23 +1,38 @@
 import { getDb } from '../db/connection';
 import { DatasetField } from '../types';
 
+function mapRowToDatasetField(row: any): DatasetField {
+  return {
+    id: row.id,
+    datasetName: row.dataset_name,
+    fieldName: row.field_name,
+    fieldType: row.field_type,
+    description: row.description,
+    owner: row.owner,
+    isPrimaryKey: Boolean(row.is_primary_key),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
 export class DatasetRepository {
   private db = getDb();
 
   findAll(): DatasetField[] {
-    return this.db.prepare('SELECT * FROM dataset_field ORDER BY id DESC').all() as DatasetField[];
+    return this.db.prepare('SELECT * FROM dataset_field ORDER BY id DESC').all().map(mapRowToDatasetField);
   }
 
   findById(id: number): DatasetField | undefined {
-    return this.db.prepare('SELECT * FROM dataset_field WHERE id = ?').get(id) as DatasetField | undefined;
+    const row = this.db.prepare('SELECT * FROM dataset_field WHERE id = ?').get(id);
+    return row ? mapRowToDatasetField(row) : undefined;
   }
 
   findByDatasetName(datasetName: string): DatasetField[] {
-    return this.db.prepare('SELECT * FROM dataset_field WHERE dataset_name = ?').all(datasetName) as DatasetField[];
+    return this.db.prepare('SELECT * FROM dataset_field WHERE dataset_name = ?').all(datasetName).map(mapRowToDatasetField);
   }
 
   findByOwner(owner: string): DatasetField[] {
-    return this.db.prepare('SELECT * FROM dataset_field WHERE owner = ?').all(owner) as DatasetField[];
+    return this.db.prepare('SELECT * FROM dataset_field WHERE owner = ?').all(owner).map(mapRowToDatasetField);
   }
 
   create(data: Omit<DatasetField, 'id' | 'createdAt' | 'updatedAt'>): DatasetField {
