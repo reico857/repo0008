@@ -7,8 +7,10 @@ let dbInstance: Database.Database | null = null;
 
 export function getDb(): Database.Database {
   if (!dbInstance) {
-    const dbDir = dirname(config.dbPath);
-    ensureDir(dbDir);
+    if (config.dbPath !== ':memory:') {
+      const dbDir = dirname(config.dbPath);
+      ensureDir(dbDir);
+    }
     dbInstance = new Database(config.dbPath);
     dbInstance.pragma('journal_mode = WAL');
     dbInstance.pragma('foreign_keys = ON');
@@ -25,9 +27,11 @@ export function closeDb(): void {
 
 export function resetDb(): Database.Database {
   closeDb();
-  const fs = require('fs');
-  if (fs.existsSync(config.dbPath)) {
-    fs.unlinkSync(config.dbPath);
+  if (config.dbPath !== ':memory:') {
+    const fs = require('fs');
+    if (fs.existsSync(config.dbPath)) {
+      fs.unlinkSync(config.dbPath);
+    }
   }
   return getDb();
 }

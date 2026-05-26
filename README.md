@@ -41,13 +41,48 @@
 npm install
 ```
 
-## 初始化 SQLite 数据库
+## 工程化与代码质量
+
+本项目配备了基础的质量门禁，确保团队协作的代码稳定性。
+
+### 类型检查
+
+```bash
+npm run typecheck
+```
+使用 TypeScript 进行静态类型检查。
+
+### 测试环境
+
+项目使用 Vitest 进行单元与集成测试。测试时数据库路径被自动隔离（使用 SQLite 的 `:memory:` 内存数据库），不会污染本地开发环境的数据。
+
+```bash
+# 运行所有测试
+npm run test
+
+# 监听模式运行测试（开发用）
+npm run test:watch
+```
+
+### 持续集成 (CI)
+
+本项目配置了 GitHub Actions (`.github/workflows/ci.yml`)，每次提交或创建 Pull Request 时，将自动运行：
+1. `npm run typecheck` 检查类型错误
+2. `npm run test` 跑通核心业务回归测试
+3. `npm run db:init` (DB_PATH=./data/smoke.sqlite) 验证数据库初始化脚本（Smoke Test）
+
+可以在本地通过运行以下命令模拟 CI 的检查：
+```bash
+npm run ci
+```
+
+## 初始化 SQLite 数据库 (开发环境)
 
 ```bash
 npm run db:init
 ```
 
-这会创建 SQLite 数据库文件并插入种子数据。
+这会创建 SQLite 数据库文件（默认位于 `./data/lineage.sqlite`）并插入种子数据。
 
 ## 启动开发服务器
 
@@ -56,12 +91,6 @@ npm run dev
 ```
 
 服务默认运行在 `http://localhost:3000`。
-
-## 运行测试
-
-```bash
-npm test
-```
 
 ## 重置数据库
 

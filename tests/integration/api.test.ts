@@ -9,7 +9,6 @@ let app: ReturnType<typeof Fastify>;
 
 describe('API Integration Tests', () => {
   beforeAll(async () => {
-    process.env.DB_PATH = './data/test.sqlite';
     const db = resetDb();
     runMigrations(db);
     seedDatabase(db);

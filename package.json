@@ -9,10 +9,11 @@
     "start": "node dist/main.js",
     "test": "vitest run",
     "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
     "db:init": "tsx scripts/init-db.ts",
     "db:seed": "tsx scripts/seed.ts",
     "db:reset": "tsx scripts/reset-db.ts",
-    "lint": "tsc --noEmit"
+    "ci": "npm run typecheck && npm run test"
   },
   "keywords": ["lineage", "impact-analysis", "data-governance", "fastify", "sqlite"],
   "author": "",
