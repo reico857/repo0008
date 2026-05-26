@@ -2,6 +2,7 @@ import { ConfirmationRepository } from '../repositories/confirmation.repository'
 import { ChangeRepository } from '../repositories/change.repository';
 import { OwnerConfirmation } from '../types';
 import { logInfo } from '../utils/logger';
+import { NotFoundError } from '../utils/response';
 
 export class ConfirmationService {
   private repo = new ConfirmationRepository();
@@ -11,29 +12,38 @@ export class ConfirmationService {
     return this.repo.findAll();
   }
 
-  getConfirmation(id: number): OwnerConfirmation | undefined {
-    return this.repo.findById(id);
+  getConfirmation(id: number): OwnerConfirmation {
+    const confirmation = this.repo.findById(id);
+    if (!confirmation) {
+      throw new NotFoundError('Confirmation', id);
+    }
+    return confirmation;
   }
 
   createConfirmation(data: Omit<OwnerConfirmation, 'id' | 'createdAt' | 'confirmedAt'>): OwnerConfirmation {
     return this.repo.create(data);
   }
 
-  updateConfirmation(id: number, data: Partial<Pick<OwnerConfirmation, 'confirmed' | 'comment'>>): OwnerConfirmation | undefined {
-    const confirmation = this.repo.findById(id);
-    if (!confirmation) return undefined;
+  updateConfirmation(id: number, data: Partial<Pick<OwnerConfirmation, 'confirmed' | 'comment'>>): OwnerConfirmation {
+    const existing = this.repo.findById(id);
+    if (!existing) {
+      throw new NotFoundError('Confirmation', id);
+    }
 
     const updated = this.repo.update(id, data);
 
     if (data.confirmed) {
-      this.checkAllConfirmed(confirmation.changeRequestId);
+      this.checkAllConfirmed(existing.changeRequestId);
     }
 
-    return updated;
+    return updated ?? existing;
   }
 
-  deleteConfirmation(id: number): boolean {
-    return this.repo.delete(id);
+  deleteConfirmation(id: number): void {
+    const deleted = this.repo.delete(id);
+    if (!deleted) {
+      throw new NotFoundError('Confirmation', id);
+    }
   }
 
   getConfirmationsByChangeRequest(changeRequestId: number): OwnerConfirmation[] {

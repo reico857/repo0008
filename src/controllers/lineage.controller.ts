@@ -1,54 +1,69 @@
 import { FastifyReply, FastifyRequest } from 'fastify';
 import { LineageService } from '../services/lineage.service';
 import { CreateLineageEdgeRequestSchema } from '../schemas/lineage.schema';
+import { sendSuccess, sendNoContent, sendError, sendValidationError, AppError } from '../utils/response';
 
 export class LineageController {
   private service = new LineageService();
 
   async listEdges(request: FastifyRequest, reply: FastifyReply) {
     const edges = this.service.listEdges();
-    return reply.send({ data: edges });
+    return sendSuccess(reply, edges);
   }
 
   async getEdge(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
     const id = Number(request.params.id);
-    const edge = this.service.getEdge(id);
-    if (!edge) {
-      return reply.status(404).send({ error: 'Lineage edge not found' });
+    if (isNaN(id)) {
+      return sendError(reply, new AppError(400, 'Invalid id parameter'));
     }
-    return reply.send({ data: edge });
+    try {
+      const edge = this.service.getEdge(id);
+      return sendSuccess(reply, edge);
+    } catch (err) {
+      if (err instanceof AppError) {
+        return sendError(reply, err);
+      }
+      throw err;
+    }
   }
 
   async createEdge(request: FastifyRequest<{ Body: unknown }>, reply: FastifyReply) {
     const parsed = CreateLineageEdgeRequestSchema.safeParse(request.body);
     if (!parsed.success) {
-      return reply.status(400).send({ error: 'Invalid request body', details: parsed.error.format() });
+      return sendValidationError(reply, parsed.error);
     }
     const edge = this.service.createEdge(parsed.data);
-    return reply.status(201).send({ data: edge });
+    return sendSuccess(reply, edge, 201);
   }
 
   async deleteEdge(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
     const id = Number(request.params.id);
-    const success = this.service.deleteEdge(id);
-    if (!success) {
-      return reply.status(404).send({ error: 'Lineage edge not found' });
+    if (isNaN(id)) {
+      return sendError(reply, new AppError(400, 'Invalid id parameter'));
     }
-    return reply.status(204).send();
+    try {
+      this.service.deleteEdge(id);
+      return sendNoContent(reply);
+    } catch (err) {
+      if (err instanceof AppError) {
+        return sendError(reply, err);
+      }
+      throw err;
+    }
   }
 
   async getDownstream(request: FastifyRequest<{ Params: { type: string; id: string } }>, reply: FastifyReply) {
     const type = request.params.type;
     const id = Number(request.params.id);
     const edges = this.service.getDownstream(type, id);
-    return reply.send({ data: edges });
+    return sendSuccess(reply, edges);
   }
 
   async getUpstream(request: FastifyRequest<{ Params: { type: string; id: string } }>, reply: FastifyReply) {
     const type = request.params.type;
     const id = Number(request.params.id);
     const edges = this.service.getUpstream(type, id);
-    return reply.send({ data: edges });
+    return sendSuccess(reply, edges);
   }
 
   async getImpactGraph(request: FastifyRequest<{ Params: { type: string; id: string } }>, reply: FastifyReply) {
@@ -56,6 +71,6 @@ export class LineageController {
     const id = Number(request.params.id);
     const graph = this.service.getImpactGraph(type, id);
     const entries = Array.from(graph.entries()).map(([key, value]) => ({ key, ...value }));
-    return reply.send({ data: entries });
+    return sendSuccess(reply, entries);
   }
 }

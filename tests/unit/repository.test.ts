@@ -6,6 +6,7 @@ import { DatasetRepository } from '../../src/repositories/dataset.repository';
 import { ReportRepository } from '../../src/repositories/report.repository';
 import { LineageRepository } from '../../src/repositories/lineage.repository';
 import { ChangeRepository } from '../../src/repositories/change.repository';
+import { ConfirmationRepository } from '../../src/repositories/confirmation.repository';
 
 describe('Repository Tests', () => {
   beforeAll(() => {
@@ -32,6 +33,7 @@ describe('Repository Tests', () => {
 
     const found = repo.findById(created.id);
     expect(found?.name).toBe('测试指标');
+    expect(found?.businessDomain).toBe('测试');
 
     const updated = repo.update(created.id, { name: '更新指标' });
     expect(updated?.name).toBe('更新指标');
@@ -54,7 +56,9 @@ describe('Repository Tests', () => {
     expect(created.id).toBeDefined();
 
     const found = repo.findById(created.id);
-    expect((found as any)?.field_name).toBe('f1');
+    expect(found?.fieldName).toBe('f1');
+    expect(found?.datasetName).toBe('test_ds');
+    expect(found?.isPrimaryKey).toBe(false);
 
     repo.delete(created.id);
     expect(repo.findById(created.id)).toBeUndefined();
@@ -73,6 +77,7 @@ describe('Repository Tests', () => {
 
     const found = repo.findById(created.id);
     expect(found?.name).toBe('测试报表');
+    expect(found?.status).toBe('draft');
 
     repo.delete(created.id);
     expect(repo.findById(created.id)).toBeUndefined();
@@ -89,6 +94,7 @@ describe('Repository Tests', () => {
       depth: 1,
     });
     expect(created.id).toBeDefined();
+    expect(created.sourceType).toBe('metric');
 
     const downstream = repo.findBySource('metric', 1);
     expect(downstream.length).toBeGreaterThanOrEqual(1);
@@ -107,10 +113,41 @@ describe('Repository Tests', () => {
     });
     expect(created.id).toBeDefined();
     expect(created.status).toBe('pending');
+    expect(created.riskLevel).toBe('medium');
 
     const updated = repo.update(created.id, { status: 'reviewing' });
     expect(updated?.status).toBe('reviewing');
 
     repo.delete(created.id);
+  });
+
+  it('ConfirmationRepository creates and updates confirmations', () => {
+    const changeRepo = new ChangeRepository();
+    const change = changeRepo.create({
+      changeType: 'field_rename',
+      targetType: 'dataset',
+      targetId: 1,
+      description: 'test',
+      requester: 'tester',
+    });
+
+    const repo = new ConfirmationRepository();
+    const created = repo.create({
+      changeRequestId: change.id,
+      ownerType: 'dataset',
+      ownerId: 1,
+      ownerName: 'tester',
+      confirmed: false,
+      comment: null,
+    });
+    expect(created.id).toBeDefined();
+    expect(created.confirmed).toBe(false);
+    expect(created.changeRequestId).toBe(change.id);
+
+    const updated = repo.update(created.id, { confirmed: true, comment: 'confirmed' });
+    expect(updated?.confirmed).toBe(true);
+    expect(updated?.comment).toBe('confirmed');
+
+    changeRepo.delete(change.id);
   });
 });

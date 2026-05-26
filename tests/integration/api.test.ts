@@ -90,7 +90,15 @@ describe('API Integration Tests', () => {
     });
     expect(res.statusCode).toBe(201);
     const body = JSON.parse(res.body);
-    expect(body.data.change_type || body.data.changeType).toBe('field_rename');
+    expect(body.data.changeType).toBe('field_rename');
+    expect(body.data.status).toBe('pending');
+  });
+
+  it('GET /changes/:id returns a change', async () => {
+    const res = await app.inject({ method: 'GET', url: '/changes/1' });
+    expect(res.statusCode).toBe(200);
+    const body = JSON.parse(res.body);
+    expect(body.data.changeType).toBeDefined();
   });
 
   it('POST /impact/scan scans impact', async () => {
@@ -136,6 +144,35 @@ describe('API Integration Tests', () => {
     });
     expect(res.statusCode).toBe(200);
     const body = JSON.parse(res.body);
-    expect(body.data.confirmed).toBe(1);
+    expect(body.data.confirmed).toBe(true);
+  });
+
+  it('GET /changes returns list of changes', async () => {
+    const res = await app.inject({ method: 'GET', url: '/changes' });
+    expect(res.statusCode).toBe(200);
+    const body = JSON.parse(res.body);
+    expect(Array.isArray(body.data)).toBe(true);
+  });
+
+  it('DELETE /changes/:id deletes a change', async () => {
+    const createRes = await app.inject({
+      method: 'POST',
+      url: '/changes',
+      payload: {
+        changeType: 'metric_update',
+        targetType: 'metric',
+        targetId: 1,
+        description: 'to be deleted',
+        requester: 'tester',
+      },
+    });
+    const created = JSON.parse(createRes.body);
+    const id = created.data.id;
+
+    const deleteRes = await app.inject({ method: 'DELETE', url: `/changes/${id}` });
+    expect(deleteRes.statusCode).toBe(204);
+
+    const getRes = await app.inject({ method: 'GET', url: `/changes/${id}` });
+    expect(getRes.statusCode).toBe(404);
   });
 });

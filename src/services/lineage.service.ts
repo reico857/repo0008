@@ -1,6 +1,7 @@
 import { LineageRepository } from '../repositories/lineage.repository';
 import { LineageEdge } from '../types';
 import { buildLineagePath } from '../utils/lineage';
+import { NotFoundError } from '../utils/response';
 
 export class LineageService {
   private repo = new LineageRepository();
@@ -9,16 +10,23 @@ export class LineageService {
     return this.repo.findAll();
   }
 
-  getEdge(id: number): LineageEdge | undefined {
-    return this.repo.findById(id);
+  getEdge(id: number): LineageEdge {
+    const edge = this.repo.findById(id);
+    if (!edge) {
+      throw new NotFoundError('Lineage edge', id);
+    }
+    return edge;
   }
 
   createEdge(data: Omit<LineageEdge, 'id' | 'createdAt'>): LineageEdge {
     return this.repo.create(data);
   }
 
-  deleteEdge(id: number): boolean {
-    return this.repo.delete(id);
+  deleteEdge(id: number): void {
+    const deleted = this.repo.delete(id);
+    if (!deleted) {
+      throw new NotFoundError('Lineage edge', id);
+    }
   }
 
   getDownstream(type: string, id: number): LineageEdge[] {

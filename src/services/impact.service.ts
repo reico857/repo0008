@@ -5,10 +5,31 @@ import { MetricRepository } from '../repositories/metric.repository';
 import { DatasetRepository } from '../repositories/dataset.repository';
 import { ReportRepository } from '../repositories/report.repository';
 import { ConfirmationRepository } from '../repositories/confirmation.repository';
-import { ImpactResult, ChangeRequest, LineageEdge } from '../types';
+import { ImpactResult, ChangeRequest } from '../types';
 import { calculateRiskScore } from '../utils/risk';
 import { buildLineagePath } from '../utils/lineage';
 import { logInfo } from '../utils/logger';
+import { NotFoundError } from '../utils/response';
+
+export interface ImpactScanResult {
+  changeRequestId: number;
+  scannedAt: string;
+  totalAffected: number;
+  metricsAffected: number;
+  datasetsAffected: number;
+  reportsAffected: number;
+  maxDepthReached: number;
+  results: ImpactResult[];
+}
+
+export interface RiskScoreResult {
+  changeRequestId: number;
+  riskLevel: 'low' | 'medium' | 'high' | 'critical';
+  riskScore: number;
+  factors: Array<{ factor: string; weight: number; score: number }>;
+  confirmedCount: number;
+  totalConfirmations: number;
+}
 
 export class ImpactService {
   private impactRepo = new ImpactRepository();
@@ -19,19 +40,10 @@ export class ImpactService {
   private reportRepo = new ReportRepository();
   private confirmationRepo = new ConfirmationRepository();
 
-  async scanImpact(changeRequestId: number, maxDepth: number = 5): Promise<{
-    changeRequestId: number;
-    scannedAt: string;
-    totalAffected: number;
-    metricsAffected: number;
-    datasetsAffected: number;
-    reportsAffected: number;
-    maxDepthReached: number;
-    results: ImpactResult[];
-  }> {
+  async scanImpact(changeRequestId: number, maxDepth: number = 5): Promise<ImpactScanResult> {
     const change = this.changeRepo.findById(changeRequestId);
     if (!change) {
-      throw new Error(`Change request ${changeRequestId} not found`);
+      throw new NotFoundError('Change request', changeRequestId);
     }
 
     this.changeRepo.update(changeRequestId, { status: 'scanning' });
@@ -100,25 +112,8 @@ export class ImpactService {
     }
 
     const stats = this.impactRepo.getAggregatedStats(changeRequestId);
-    const allConfirmed = confirmations.length === 0 || false;
 
-    const risk = calculateRiskScore(
-      change.changeType,
-      stats.maxDepth,
-      results.filter(r => {
-        const rep = r.affectedType === 'report' ? this.reportRepo.findById(r.affectedId) : null;
-        return rep?.priority === 'core';
-      }).length,
-      results.filter(r => {
-        const rep = r.affectedType === 'report' ? this.reportRepo.findById(r.affectedId) : null;
-        return rep?.priority === 'internal';
-      }).length,
-      results.filter(r => {
-        const rep = r.affectedType === 'report' ? this.reportRepo.findById(r.affectedId) : null;
-        return rep?.priority === 'test';
-      }).length,
-      allConfirmed
-    );
+    const risk = this.calculateRisk(change, stats.maxDepth, results);
 
     this.changeRepo.update(changeRequestId, { status: 'reviewing', riskLevel: risk.level });
 
@@ -134,6 +129,32 @@ export class ImpactService {
       maxDepthReached: stats.maxDepth,
       results,
     };
+  }
+
+  private calculateRisk(change: ChangeRequest, maxDepth: number, results: ImpactResult[]): { score: number; level: 'low' | 'medium' | 'high' | 'critical' } {
+    const coreCount = results.filter(r => {
+      if (r.affectedType !== 'report') return false;
+      const rep = this.reportRepo.findById(r.affectedId);
+      return rep?.priority === 'core';
+    }).length;
+
+    const internalCount = results.filter(r => {
+      if (r.affectedType !== 'report') return false;
+      const rep = this.reportRepo.findById(r.affectedId);
+      return rep?.priority === 'internal';
+    }).length;
+
+    const testCount = results.filter(r => {
+      if (r.affectedType !== 'report') return false;
+      const rep = this.reportRepo.findById(r.affectedId);
+      return rep?.priority === 'test';
+    }).length;
+
+    const confirmations = this.confirmationRepo.findByChangeRequestId(change.id);
+    const confirmedCount = confirmations.filter(c => c.confirmed).length;
+    const allConfirmed = confirmations.length > 0 && confirmedCount === confirmations.length;
+
+    return calculateRiskScore(change.changeType, maxDepth, coreCount, internalCount, testCount, allConfirmed);
   }
 
   calculateItemRiskScore(changeType: string, depth: number, priority: string): number {
@@ -156,17 +177,10 @@ export class ImpactService {
     return this.impactRepo.findByChangeRequestId(changeRequestId);
   }
 
-  getRiskScore(changeRequestId: number): {
-    changeRequestId: number;
-    riskLevel: 'low' | 'medium' | 'high' | 'critical';
-    riskScore: number;
-    factors: Array<{ factor: string; weight: number; score: number }>;
-    confirmedCount: number;
-    totalConfirmations: number;
-  } {
+  getRiskScore(changeRequestId: number): RiskScoreResult {
     const change = this.changeRepo.findById(changeRequestId);
     if (!change) {
-      throw new Error(`Change request ${changeRequestId} not found`);
+      throw new NotFoundError('Change request', changeRequestId);
     }
 
     const results = this.impactRepo.findByChangeRequestId(changeRequestId);
