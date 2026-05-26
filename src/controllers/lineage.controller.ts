@@ -51,11 +51,35 @@ export class LineageController {
     return reply.send({ data: edges });
   }
 
-  async getImpactGraph(request: FastifyRequest<{ Params: { type: string; id: string } }>, reply: FastifyReply) {
+  async getImpactGraph(request: FastifyRequest<{ Params: { type: string; id: string }, Querystring: { direction?: string, maxDepth?: string } }>, reply: FastifyReply) {
     const type = request.params.type;
     const id = Number(request.params.id);
-    const graph = this.service.getImpactGraph(type, id);
-    const entries = Array.from(graph.entries()).map(([key, value]) => ({ key, ...value }));
-    return reply.send({ data: entries });
+    
+    let direction: 'upstream' | 'downstream' | 'both' = 'downstream';
+    if (request.query.direction === 'upstream' || request.query.direction === 'both') {
+      direction = request.query.direction;
+    }
+
+    let maxDepth = 10;
+    if (request.query.maxDepth) {
+      const parsedDepth = parseInt(request.query.maxDepth, 10);
+      if (!isNaN(parsedDepth) && parsedDepth > 0) {
+        maxDepth = parsedDepth;
+      }
+    }
+
+    const graph = this.service.getGraph(type, id, direction, maxDepth);
+    const entries = Array.from(graph.legacyPaths.entries()).map(([key, value]) => ({ key, ...value }));
+    
+    return reply.send({
+      data: entries, // backward compatibility
+      nodes: graph.nodes,
+      edges: graph.edges,
+      startNode: graph.startNode,
+      direction: graph.direction,
+      maxDepth: graph.maxDepth,
+      truncated: graph.truncated,
+      cycleDetected: graph.cycleDetected
+    });
   }
 }

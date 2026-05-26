@@ -27,4 +27,32 @@ export const LineageQuerySchema = z.object({
 });
 
 export type CreateLineageEdgeRequest = z.infer<typeof CreateLineageEdgeRequestSchema>;
-export type LineageQuery = z.infer<typeof LineageQuerySchema>;
+export const GraphNodeSchema = z.object({
+  id: z.number(),
+  type: z.string(),
+  name: z.string(),
+  depth: z.number(),
+  owner: z.string(),
+  priority: z.string().optional(),
+});
+
+export const GraphResultSchema = z.object({
+  data: z.array(z.object({
+    key: z.string(),
+    depth: z.number(),
+    path: z.string()
+  })),
+  nodes: z.array(GraphNodeSchema),
+  edges: z.array(LineageEdgeSchema),
+  startNode: z.object({
+    id: z.number(),
+    type: z.string()
+  }),
+  direction: z.enum(['upstream', 'downstream', 'both']),
+  maxDepth: z.number(),
+  truncated: z.boolean(),
+  cycleDetected: z.boolean()
+});
+
+export type GraphNode = z.infer<typeof GraphNodeSchema>;
+export type GraphResult = z.infer<typeof GraphResultSchema>;
